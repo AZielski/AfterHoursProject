@@ -6,8 +6,13 @@ var postgres = builder.AddPostgres("postgres")
 
 var db = postgres.AddDatabase("zaliczeniedb");
 
+var keycloak = builder.AddKeycloak("keycloak", 8080)
+    .WithDataVolume()
+    .WithRealmImport("./Realms");
+
 var apiService = builder
     .AddDotnetProject("apiservice", "../Zaliczenie.ApiService/Zaliczenie.ApiService.csproj")
+    .WithReference(keycloak)
     .WithReference(db)
     .WaitFor(db)
     .WithHttpHealthCheck("/health");
@@ -15,6 +20,7 @@ var apiService = builder
 builder.AddDotnetProject("webfrontend", "../Zaliczenie.Web/Zaliczenie.Web.csproj")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
+    .WithReference(keycloak)
     .WithReference(apiService)
     .WaitFor(apiService);
 

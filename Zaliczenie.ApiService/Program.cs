@@ -11,7 +11,21 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddOpenApi();
 
+builder.Services.AddAuthentication().AddKeycloakJwtBearer(
+    serviceName: "keycloak",
+    realm: "mobywatel-mock",
+    options =>
+    {
+        options.Audience = "zaliczenie-api";
+        options.RequireHttpsMetadata = false;
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Operator", p => p.RequireRole("operator"));
+
 var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
 
 using (var scope = app.Services.CreateScope())
 {

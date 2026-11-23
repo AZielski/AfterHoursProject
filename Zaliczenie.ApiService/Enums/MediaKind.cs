@@ -1,6 +1,6 @@
 ﻿namespace Zaliczenie.ApiService.Enums;
 
-public enum MediaType
+public enum MediaKind
 {
     Photo,
     Video,

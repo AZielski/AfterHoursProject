@@ -1,5 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.Formatters;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
+using Zaliczenie.ApiService.Enums;
 
 namespace Zaliczenie.ApiService.Data.Entities;
 
@@ -10,7 +10,7 @@ public class MediaFile
     public Report? Report { get; set; }
     public long? SegmentId { get; set; }
     public SensorDataSegment? Segment { get; set; }
-    public MediaType MediaType { get; set; }
+    public MediaKind MediaType { get; set; }
     [MaxLength(100)] public required string MimeType { get; set; }
     [MaxLength(500)] public required string StorageUri { get; set; }
     [MaxLength(500)] public string? ThumbnailUri { get; set; }
