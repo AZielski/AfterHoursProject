@@ -1,0 +1,50 @@
+﻿@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div id="@_mapId" style="height: 400px; width: 100%;"></div>
+
+@code {
+    [Parameter] public double Lat { get; set; } = 52.2297; // Warszawa
+    [Parameter] public double Lng { get; set; } = 21.0122; // Warszawa
+    [Parameter] public double Zoom { get; set; } = 13;
+
+    private readonly string _mapId = $"map-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
+            await _module.InvokeVoidAsync("initMap", _mapId, Lat, Lng, Zoom);
+        }
+        catch (Exception)
+        {
+            throw;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _module.InvokeVoidAsync("disposeMap", _mapId);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            
+        }
+    }
+}
