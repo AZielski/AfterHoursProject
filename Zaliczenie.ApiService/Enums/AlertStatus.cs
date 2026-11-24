@@ -5,5 +5,5 @@ public enum AlertStatus
     New,
     Acknowledged,
     Resolved,
-    FalseAlarm
+    FalseAlarm,
 }

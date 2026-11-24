@@ -7,5 +7,5 @@ public enum IncidentStatus
     FieldVerification,
     Confirmed,
     Rejected,
-    Closed
+    Closed,
 }

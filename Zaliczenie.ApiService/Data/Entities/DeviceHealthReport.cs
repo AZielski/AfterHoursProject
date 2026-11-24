@@ -13,6 +13,8 @@ public class DeviceHealthReport
     public bool? PowerOk { get; set; }
     public float? TemperatureC { get; set; }
     public int? LatencyMs { get; set; }
-    [MaxLength(50)] public string? ErrorCode { get; set; }
+
+    [MaxLength(50)]
+    public string? ErrorCode { get; set; }
     public string? Details { get; set; }
 }

@@ -41,11 +41,15 @@ namespace Zaliczenie.Mobile.PageModels
         [ObservableProperty]
         public partial ProjectTask? SelectedTask { get; set; }
 
-        public bool HasCompletedTasks
-            => Tasks?.Any(t => t.IsCompleted) ?? false;
+        public bool HasCompletedTasks => Tasks?.Any(t => t.IsCompleted) ?? false;
 
-        public MainPageModel(SeedDataService seedDataService, ProjectRepository projectRepository,
-            TaskRepository taskRepository, CategoryRepository categoryRepository, ModalErrorHandler errorHandler)
+        public MainPageModel(
+            SeedDataService seedDataService,
+            ProjectRepository projectRepository,
+            TaskRepository taskRepository,
+            CategoryRepository categoryRepository,
+            ModalErrorHandler errorHandler
+        )
         {
             _projectRepository = projectRepository;
             _taskRepository = taskRepository;
@@ -119,12 +123,10 @@ namespace Zaliczenie.Mobile.PageModels
         }
 
         [RelayCommand]
-        private void NavigatedTo() =>
-            _isNavigatedTo = true;
+        private void NavigatedTo() => _isNavigatedTo = true;
 
         [RelayCommand]
-        private void NavigatedFrom() =>
-            _isNavigatedTo = false;
+        private void NavigatedFrom() => _isNavigatedTo = false;
 
         [RelayCommand]
         private async Task Appearing()
@@ -150,16 +152,17 @@ namespace Zaliczenie.Mobile.PageModels
         }
 
         [RelayCommand]
-        private Task AddTask()
-            => Shell.Current.GoToAsync($"task");
+        private Task AddTask() => Shell.Current.GoToAsync($"task");
 
         [RelayCommand]
-        private Task? NavigateToProject(Project project)
-            => project is null ? Task.CompletedTask : Shell.Current.GoToAsync($"project?id={project.ID}");
+        private Task? NavigateToProject(Project project) =>
+            project is null
+                ? Task.CompletedTask
+                : Shell.Current.GoToAsync($"project?id={project.ID}");
 
         [RelayCommand]
-        private Task NavigateToTask(ProjectTask task)
-            => Shell.Current.GoToAsync($"task?id={task.ID}");
+        private Task NavigateToTask(ProjectTask task) =>
+            Shell.Current.GoToAsync($"task?id={task.ID}");
 
         [RelayCommand]
         private async Task CleanTasks()

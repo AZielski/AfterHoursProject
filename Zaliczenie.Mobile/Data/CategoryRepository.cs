@@ -35,7 +35,8 @@ namespace Zaliczenie.Mobile.Data
             try
             {
                 var createTableCmd = connection.CreateCommand();
-                createTableCmd.CommandText = @"
+                createTableCmd.CommandText =
+                    @"
             CREATE TABLE IF NOT EXISTS Category (
                 ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 Title TEXT NOT NULL,
@@ -69,12 +70,14 @@ namespace Zaliczenie.Mobile.Data
             await using var reader = await selectCmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                categories.Add(new Category
-                {
-                    ID = reader.GetInt32(0),
-                    Title = reader.GetString(1),
-                    Color = reader.GetString(2)
-                });
+                categories.Add(
+                    new Category
+                    {
+                        ID = reader.GetInt32(0),
+                        Title = reader.GetString(1),
+                        Color = reader.GetString(2),
+                    }
+                );
             }
 
             return categories;
@@ -102,7 +105,7 @@ namespace Zaliczenie.Mobile.Data
                 {
                     ID = reader.GetInt32(0),
                     Title = reader.GetString(1),
-                    Color = reader.GetString(2)
+                    Color = reader.GetString(2),
                 };
             }
 
@@ -123,14 +126,16 @@ namespace Zaliczenie.Mobile.Data
             var saveCmd = connection.CreateCommand();
             if (item.ID == 0)
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
                 INSERT INTO Category (Title, Color)
                 VALUES (@Title, @Color);
                 SELECT last_insert_rowid();";
             }
             else
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
                 UPDATE Category SET Title = @Title, Color = @Color
                 WHERE ID = @ID";
                 saveCmd.Parameters.AddWithValue("@ID", item.ID);

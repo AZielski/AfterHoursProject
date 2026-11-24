@@ -11,24 +11,39 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/authentication");
 
-        group.MapGet("/login", (string? returnUrl) =>
-                TypedResults.Challenge(Properties(returnUrl),
-                    [OpenIdConnectDefaults.AuthenticationScheme]))
+        group
+            .MapGet(
+                "/login",
+                (string? returnUrl) =>
+                    TypedResults.Challenge(
+                        Properties(returnUrl),
+                        [OpenIdConnectDefaults.AuthenticationScheme]
+                    )
+            )
             .AllowAnonymous();
 
-        group.MapPost("/logout", ([FromForm] string? returnUrl) =>
-            TypedResults.SignOut(Properties(returnUrl),
-                [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]));
+        group.MapPost(
+            "/logout",
+            ([FromForm] string? returnUrl) =>
+                TypedResults.SignOut(
+                    Properties(returnUrl),
+                    [
+                        CookieAuthenticationDefaults.AuthenticationScheme,
+                        OpenIdConnectDefaults.AuthenticationScheme,
+                    ]
+                )
+        );
 
         return group;
     }
 
     private static AuthenticationProperties Properties(string? returnUrl)
     {
-        var isLocal = !string.IsNullOrEmpty(returnUrl)
-                      && returnUrl.StartsWith('/')
-                      && !returnUrl.StartsWith("//")
-                      && !returnUrl.StartsWith("/\\");
+        var isLocal =
+            !string.IsNullOrEmpty(returnUrl)
+            && returnUrl.StartsWith('/')
+            && !returnUrl.StartsWith("//")
+            && !returnUrl.StartsWith("/\\");
 
         return new AuthenticationProperties { RedirectUri = isLocal ? returnUrl : "/" };
     }

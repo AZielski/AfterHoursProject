@@ -6,12 +6,10 @@ using Windows.System;
 using WItemsView = Microsoft.UI.Xaml.Controls.ItemsView;
 using WItemsViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.ItemsViewSelectionChangedEventArgs;
 
-
 namespace Zaliczenie.Mobile.Behaviors;
 
 public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionView>
 {
-
     CollectionView? _collectionView;
     UIElement? _platformView;
     WItemsView? _platformItemsView;
@@ -20,24 +18,22 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
     bool _restoringSelection;
     object? _selectedItem;
 
-	protected override void OnAttachedTo(CollectionView bindable)
-	{
-		base.OnAttachedTo(bindable);
+    protected override void OnAttachedTo(CollectionView bindable)
+    {
+        base.OnAttachedTo(bindable);
         _collectionView = bindable;
         bindable.HandlerChanged += OnHandlerChanged;
         AttachPlatformView(bindable);
-	}
+    }
 
-	protected override void OnDetachingFrom(CollectionView bindable)
-	{
+    protected override void OnDetachingFrom(CollectionView bindable)
+    {
         bindable.HandlerChanged -= OnHandlerChanged;
         DetachPlatformView();
         ClearRestriction();
         _collectionView = null;
-		base.OnDetachingFrom(bindable);
-	}
-
-
+        base.OnDetachingFrom(bindable);
+    }
 
     void OnHandlerChanged(object? sender, EventArgs e)
     {
@@ -98,8 +94,10 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
 
     void OnLosingFocus(object sender, LosingFocusEventArgs e)
     {
-        if (e.NewFocusedElement is not DependencyObject focusedElement ||
-            !IsDescendantOf(focusedElement, (DependencyObject)sender))
+        if (
+            e.NewFocusedElement is not DependencyObject focusedElement
+            || !IsDescendantOf(focusedElement, (DependencyObject)sender)
+        )
         {
             ClearRestriction();
         }
@@ -139,9 +137,11 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
 
     void RestrictSelection()
     {
-        if (_restrictSelection ||
-            _collectionView is not { SelectionMode: SelectionMode.Single } ||
-            _platformItemsView is not WItemsView platformItemsView)
+        if (
+            _restrictSelection
+            || _collectionView is not { SelectionMode: SelectionMode.Single }
+            || _platformItemsView is not WItemsView platformItemsView
+        )
         {
             return;
         }
@@ -150,16 +150,20 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
         _restrictSelection = true;
 
         // Limit the guard to this input turn, not subsequent programmatic selection changes.
-        if (!platformItemsView.DispatcherQueue.TryEnqueue(() =>
-        {
-            if (ReferenceEquals(_platformItemsView, platformItemsView))
+        if (
+            !platformItemsView.DispatcherQueue.TryEnqueue(() =>
             {
-                ClearRestriction();
-            }
-        }))
+                if (ReferenceEquals(_platformItemsView, platformItemsView))
+                {
+                    ClearRestriction();
+                }
+            })
+        )
         {
             ClearRestriction();
-            throw new InvalidOperationException("Unable to queue the keyboard selection guard reset.");
+            throw new InvalidOperationException(
+                "Unable to queue the keyboard selection guard reset."
+            );
         }
     }
 
@@ -169,13 +173,13 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
         _selectedItem = null;
     }
 
-    void OnPlatformSelectionChanged(
-        WItemsView sender,
-        WItemsViewSelectionChangedEventArgs args)
+    void OnPlatformSelectionChanged(WItemsView sender, WItemsViewSelectionChangedEventArgs args)
     {
-        if (!_restrictSelection ||
-            _restoringSelection ||
-            _collectionView is not { SelectionMode: SelectionMode.Single })
+        if (
+            !_restrictSelection
+            || _restoringSelection
+            || _collectionView is not { SelectionMode: SelectionMode.Single }
+        )
         {
             return;
         }
@@ -190,8 +194,10 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
         try
         {
             // Restore native selection before MAUI's queued synchronization can execute commands.
-            if (_selectedItem is not null &&
-                sender.ItemsSource is Microsoft.UI.Xaml.Data.ICollectionView items)
+            if (
+                _selectedItem is not null
+                && sender.ItemsSource is Microsoft.UI.Xaml.Data.ICollectionView items
+            )
             {
                 for (var index = 0; index < items.Count; index++)
                 {
@@ -211,13 +217,13 @@ public sealed class SingleSelectionKeyboardGuardBehavior : Behavior<CollectionVi
         }
     }
 
-    static bool IsDescendantOf(
-        DependencyObject element,
-        DependencyObject ancestor)
+    static bool IsDescendantOf(DependencyObject element, DependencyObject ancestor)
     {
-        for (var current = element;
-             current is not null;
-             current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+        for (
+            var current = element;
+            current is not null;
+            current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current)
+        )
         {
             if (ReferenceEquals(current, ancestor))
             {

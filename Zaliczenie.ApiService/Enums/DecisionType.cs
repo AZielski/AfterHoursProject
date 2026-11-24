@@ -6,5 +6,5 @@ public enum DecisionType
     Reject,
     OrderFieldVerification,
     ApproveNeutralization,
-    CloseCase
+    CloseCase,
 }

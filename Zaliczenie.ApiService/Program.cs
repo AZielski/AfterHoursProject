@@ -5,23 +5,28 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.AddNpgsqlDbContext<AppDbContext>("zaliczeniedb", configureDbContextOptions: o => o.UseSnakeCaseNamingConvention());
+builder.AddNpgsqlDbContext<AppDbContext>(
+    "zaliczeniedb",
+    configureDbContextOptions: o => o.UseSnakeCaseNamingConvention()
+);
 
 builder.Services.AddProblemDetails();
 
 builder.Services.AddOpenApi();
 
-builder.Services.AddAuthentication().AddKeycloakJwtBearer(
-    serviceName: "keycloak",
-    realm: "mobywatel-mock",
-    options =>
-    {
-        options.Audience = "zaliczenie-api";
-        options.RequireHttpsMetadata = false;
-    });
+builder
+    .Services.AddAuthentication()
+    .AddKeycloakJwtBearer(
+        serviceName: "keycloak",
+        realm: "mobywatel-mock",
+        options =>
+        {
+            options.Audience = "zaliczenie-api";
+            options.RequireHttpsMetadata = false;
+        }
+    );
 
-builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Operator", p => p.RequireRole("operator"));
+builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
 
 var app = builder.Build();
 app.UseAuthentication();

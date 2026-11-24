@@ -11,10 +11,7 @@ namespace Zaliczenie.Mobile.Models
         [JsonIgnore]
         public Brush ColorBrush
         {
-            get
-            {
-                return new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb(Color));
-            }
+            get { return new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb(Color)); }
         }
 
         public override string ToString() => $"{Title}";

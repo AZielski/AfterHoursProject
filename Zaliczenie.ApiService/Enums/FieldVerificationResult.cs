@@ -4,5 +4,5 @@ public enum FieldVerificationResult
 {
     Confirmed,
     NotFound,
-    FalseAlarm
+    FalseAlarm,
 }

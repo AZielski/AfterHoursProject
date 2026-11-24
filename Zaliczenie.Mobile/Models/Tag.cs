@@ -1,5 +1,5 @@
-using CommunityToolkit.Maui.Core.Extensions;
 using System.Text.Json.Serialization;
+using CommunityToolkit.Maui.Core.Extensions;
 
 namespace Zaliczenie.Mobile.Models
 {
@@ -12,37 +12,25 @@ namespace Zaliczenie.Mobile.Models
         [JsonIgnore]
         public Brush ColorBrush
         {
-            get
-            {
-                return new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb(Color));
-            }
+            get { return new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb(Color)); }
         }
 
         [JsonIgnore]
         public Color DisplayColor
         {
-            get
-            {
-                return Microsoft.Maui.Graphics.Color.FromArgb(Color);
-            }
+            get { return Microsoft.Maui.Graphics.Color.FromArgb(Color); }
         }
 
         [JsonIgnore]
         public Color DisplayDarkColor
         {
-            get
-            {
-                return DisplayColor.WithBlackKey(0.8);
-            }
+            get { return DisplayColor.WithBlackKey(0.8); }
         }
 
         [JsonIgnore]
         public Color DisplayLightColor
         {
-            get
-            {
-                return DisplayColor.WithBlackKey(0.2);
-            }
+            get { return DisplayColor.WithBlackKey(0.2); }
         }
 
         [JsonIgnore]

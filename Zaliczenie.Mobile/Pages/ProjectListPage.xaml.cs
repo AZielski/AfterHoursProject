@@ -10,7 +10,7 @@ namespace Zaliczenie.Mobile.Pages
             BindingContext = model;
             InitializeComponent();
 #if WINDOWS
-    		ProjectsCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
+            ProjectsCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
 #endif
         }
     }

@@ -48,8 +48,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_incidents_threat_level", "threat_level BETWEEN 0 AND 4");
-                t.HasCheckConstraint("ck_incidents_closed",
-                    "(status = 'Closed') = (closed_at IS NOT NULL)");
+                t.HasCheckConstraint(
+                    "ck_incidents_closed",
+                    "(status = 'Closed') = (closed_at IS NOT NULL)"
+                );
             });
         });
 
@@ -81,8 +83,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(x => x.Sha256).IsFixedLength();
             e.Property(x => x.UploadedAt).HasDefaultValueSql("now()");
-            e.ToTable(t => t.HasCheckConstraint("ck_media_source",
-                "report_id IS NOT NULL OR segment_id IS NOT NULL"));
+            e.ToTable(t =>
+                t.HasCheckConstraint(
+                    "ck_media_source",
+                    "report_id IS NOT NULL OR segment_id IS NOT NULL"
+                )
+            );
         });
 
         mb.Entity<BaseStation>(e => e.HasIndex(x => x.Code).IsUnique());
@@ -108,18 +114,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(x => x.Raw).HasColumnType("jsonb");
             e.HasIndex(x => x.DetectedAt).IsDescending();
-            e.ToTable(t => t.HasCheckConstraint("ck_detections_confidence", "confidence BETWEEN 0 AND 1"));
+            e.ToTable(t =>
+                t.HasCheckConstraint("ck_detections_confidence", "confidence BETWEEN 0 AND 1")
+            );
         });
 
         mb.Entity<TrackedObject>(e =>
-            e.ToTable(t => t.HasCheckConstraint("ck_tracked_threat_level",
-                "current_threat_level BETWEEN 0 AND 4")));
+            e.ToTable(t =>
+                t.HasCheckConstraint(
+                    "ck_tracked_threat_level",
+                    "current_threat_level BETWEEN 0 AND 4"
+                )
+            )
+        );
 
         mb.Entity<TrackPoint>(e =>
         {
             e.HasIndex(x => new { x.TrackedObjectId, x.ObservedAt });
-            e.ToTable(t => t.HasCheckConstraint("ck_track_points_source",
-                "detection_id IS NOT NULL OR report_id IS NOT NULL"));
+            e.ToTable(t =>
+                t.HasCheckConstraint(
+                    "ck_track_points_source",
+                    "detection_id IS NOT NULL OR report_id IS NOT NULL"
+                )
+            );
         });
 
         mb.Entity<Classification>(e =>
@@ -128,12 +145,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.ToTable(t =>
             {
-                t.HasCheckConstraint("ck_classifications_threat_level", "threat_level BETWEEN 0 AND 4");
-                t.HasCheckConstraint("ck_classifications_target",
-                    "tracked_object_id IS NOT NULL OR report_id IS NOT NULL");
-                t.HasCheckConstraint("ck_classifications_source",
-                    "(source = 'Ai' AND ai_model_name IS NOT NULL) OR " +
-                    "(source = 'Officer' AND officer_id IS NOT NULL)");
+                t.HasCheckConstraint(
+                    "ck_classifications_threat_level",
+                    "threat_level BETWEEN 0 AND 4"
+                );
+                t.HasCheckConstraint(
+                    "ck_classifications_target",
+                    "tracked_object_id IS NOT NULL OR report_id IS NOT NULL"
+                );
+                t.HasCheckConstraint(
+                    "ck_classifications_source",
+                    "(source = 'Ai' AND ai_model_name IS NOT NULL) OR "
+                        + "(source = 'Officer' AND officer_id IS NOT NULL)"
+                );
             });
         });
 
@@ -141,9 +165,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.HasIndex(x => new { x.Status, x.CreatedAt })
-             .IsDescending(false, true)
-             .HasFilter("status IN ('New', 'Acknowledged')");
-            e.ToTable(t => t.HasCheckConstraint("ck_alerts_threat_level", "threat_level BETWEEN 3 AND 4"));
+                .IsDescending(false, true)
+                .HasFilter("status IN ('New', 'Acknowledged')");
+            e.ToTable(t =>
+                t.HasCheckConstraint("ck_alerts_threat_level", "threat_level BETWEEN 3 AND 4")
+            );
         });
 
         mb.Entity<Decision>(e => e.Property(x => x.DecidedAt).HasDefaultValueSql("now()"));
@@ -169,11 +195,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             fk.DeleteBehavior = DeleteBehavior.Restrict;
         }
 
-        mb.Entity<ReportStatusHistory>().HasOne(x => x.Report).WithMany(r => r.StatusHistory)
-          .HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
-        mb.Entity<MediaFile>().HasOne(x => x.Report).WithMany(r => r.MediaFiles)
-          .HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
-        mb.Entity<TrackPoint>().HasOne(x => x.TrackedObject).WithMany(o => o.TrackPoints)
-          .HasForeignKey(x => x.TrackedObjectId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<ReportStatusHistory>()
+            .HasOne(x => x.Report)
+            .WithMany(r => r.StatusHistory)
+            .HasForeignKey(x => x.ReportId)
+            .OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<MediaFile>()
+            .HasOne(x => x.Report)
+            .WithMany(r => r.MediaFiles)
+            .HasForeignKey(x => x.ReportId)
+            .OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<TrackPoint>()
+            .HasOne(x => x.TrackedObject)
+            .WithMany(o => o.TrackPoints)
+            .HasForeignKey(x => x.TrackedObjectId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

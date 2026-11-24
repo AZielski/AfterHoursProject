@@ -7,5 +7,5 @@ public enum DeviceStatus
     Fault,
     NoPower,
     Offline,
-    Maintenance
+    Maintenance,
 }

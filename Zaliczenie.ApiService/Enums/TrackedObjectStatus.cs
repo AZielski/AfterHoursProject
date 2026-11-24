@@ -6,5 +6,5 @@ public enum TrackedObjectStatus
     Lost,
     Landed,
     Neutralized,
-    Closed
+    Closed,
 }

@@ -20,7 +20,11 @@ namespace Zaliczenie.Mobile.Data
         /// <param name="taskRepository">The task repository instance.</param>
         /// <param name="tagRepository">The tag repository instance.</param>
         /// <param name="logger">The logger instance.</param>
-        public ProjectRepository(TaskRepository taskRepository, TagRepository tagRepository, ILogger<ProjectRepository> logger)
+        public ProjectRepository(
+            TaskRepository taskRepository,
+            TagRepository tagRepository,
+            ILogger<ProjectRepository> logger
+        )
         {
             _taskRepository = taskRepository;
             _tagRepository = tagRepository;
@@ -41,7 +45,8 @@ namespace Zaliczenie.Mobile.Data
             try
             {
                 var createTableCmd = connection.CreateCommand();
-                createTableCmd.CommandText = @"
+                createTableCmd.CommandText =
+                    @"
             CREATE TABLE IF NOT EXISTS Project (
                 ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 Name TEXT NOT NULL,
@@ -77,14 +82,16 @@ namespace Zaliczenie.Mobile.Data
             await using var reader = await selectCmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                projects.Add(new Project
-                {
-                    ID = reader.GetInt32(0),
-                    Name = reader.GetString(1),
-                    Description = reader.GetString(2),
-                    Icon = reader.GetString(3),
-                    CategoryID = reader.GetInt32(4)
-                });
+                projects.Add(
+                    new Project
+                    {
+                        ID = reader.GetInt32(0),
+                        Name = reader.GetString(1),
+                        Description = reader.GetString(2),
+                        Icon = reader.GetString(3),
+                        CategoryID = reader.GetInt32(4),
+                    }
+                );
             }
 
             foreach (var project in projects)
@@ -120,7 +127,7 @@ namespace Zaliczenie.Mobile.Data
                     Name = reader.GetString(1),
                     Description = reader.GetString(2),
                     Icon = reader.GetString(3),
-                    CategoryID = reader.GetInt32(4)
+                    CategoryID = reader.GetInt32(4),
                 };
 
                 project.Tags = await _tagRepository.ListAsync(project.ID);
@@ -146,14 +153,16 @@ namespace Zaliczenie.Mobile.Data
             var saveCmd = connection.CreateCommand();
             if (item.ID == 0)
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
                 INSERT INTO Project (Name, Description, Icon, CategoryID)
                 VALUES (@Name, @Description, @Icon, @CategoryID);
                 SELECT last_insert_rowid();";
             }
             else
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
                 UPDATE Project
                 SET Name = @Name, Description = @Description, Icon = @Icon, CategoryID = @CategoryID
                 WHERE ID = @ID";

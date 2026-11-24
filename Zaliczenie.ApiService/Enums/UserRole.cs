@@ -5,6 +5,5 @@ public enum UserRole
     Resident,
     Operator,
     Officer,
-    Admin
+    Admin,
 }
-

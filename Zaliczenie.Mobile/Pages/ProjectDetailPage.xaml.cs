@@ -1,5 +1,4 @@
 using Zaliczenie.Mobile.Models;
-
 #if WINDOWS
 using Zaliczenie.Mobile.Behaviors;
 #endif
@@ -14,8 +13,8 @@ namespace Zaliczenie.Mobile.Pages
 
             BindingContext = model;
 #if WINDOWS
-    		ProjectTasksCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
-    		IconsCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
+            ProjectTasksCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
+            IconsCollectionView.Behaviors.Add(new SingleSelectionKeyboardGuardBehavior());
 #endif
         }
     }

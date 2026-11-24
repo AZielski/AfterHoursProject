@@ -1,14 +1,10 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres")
-    .WithDataVolume()
-    .WithPgAdmin();
+var postgres = builder.AddPostgres("postgres").WithDataVolume().WithPgAdmin();
 
 var db = postgres.AddDatabase("zaliczeniedb");
 
-var keycloak = builder.AddKeycloak("keycloak", 8080)
-    .WithDataVolume()
-    .WithRealmImport("./Realms");
+var keycloak = builder.AddKeycloak("keycloak", 8080).WithDataVolume().WithRealmImport("./Realms");
 
 var apiService = builder
     .AddDotnetProject("apiservice", "../Zaliczenie.ApiService/Zaliczenie.ApiService.csproj")
@@ -17,7 +13,8 @@ var apiService = builder
     .WaitFor(db)
     .WithHttpHealthCheck("/health");
 
-builder.AddDotnetProject("webfrontend", "../Zaliczenie.Web/Zaliczenie.Web.csproj")
+builder
+    .AddDotnetProject("webfrontend", "../Zaliczenie.Web/Zaliczenie.Web.csproj")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
     .WithReference(keycloak)

@@ -1,6 +1,6 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using System.Collections.ObjectModel;
 using Zaliczenie.Mobile.Data;
 using Zaliczenie.Mobile.Models;
 using Zaliczenie.Mobile.Services;
@@ -19,7 +19,11 @@ namespace Zaliczenie.Mobile.PageModels
         [ObservableProperty]
         public partial ObservableCollection<Tag> Tags { get; set; } = [];
 
-        public ManageMetaPageModel(CategoryRepository categoryRepository, TagRepository tagRepository, SeedDataService seedDataService)
+        public ManageMetaPageModel(
+            CategoryRepository categoryRepository,
+            TagRepository tagRepository,
+            SeedDataService seedDataService
+        )
         {
             _categoryRepository = categoryRepository;
             _tagRepository = tagRepository;
@@ -35,8 +39,7 @@ namespace Zaliczenie.Mobile.PageModels
         }
 
         [RelayCommand]
-        private Task Appearing()
-            => LoadData();
+        private Task Appearing() => LoadData();
 
         [RelayCommand]
         private async Task SaveCategories()

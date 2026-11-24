@@ -11,7 +11,7 @@ public class Alert
     public TrackedObject? TrackedObject { get; set; }
     public long ClassificationId { get; set; }
     public Classification Classification { get; set; } = null!;
-    public short ThreatLevel { get; set; }                    // 3–4
+    public short ThreatLevel { get; set; } // 3–4
     public AlertStatus Status { get; set; } = AlertStatus.New;
     public DateTime CreatedAt { get; set; }
     public Guid? AcknowledgedById { get; set; }

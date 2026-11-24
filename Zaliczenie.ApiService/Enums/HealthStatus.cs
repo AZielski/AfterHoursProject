@@ -6,5 +6,5 @@ public enum HealthStatus
     Degraded,
     Fault,
     NoPower,
-    NoResponse
+    NoResponse,
 }

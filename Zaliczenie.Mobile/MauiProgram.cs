@@ -16,13 +16,20 @@ namespace Zaliczenie.Mobile
                 .ConfigureMauiHandlers(handlers =>
                 {
 #if WINDOWS
-    				Microsoft.Maui.Handlers.ContentViewHandler.Mapper.AppendToMapping(nameof(Pages.Controls.CategoryChart), (handler, view) =>
-    				{
-    					if (view is Pages.Controls.CategoryChart && handler.PlatformView is Microsoft.Maui.Platform.ContentPanel contentPanel)
-    					{
-    						contentPanel.IsTabStop = true;
-    					}
-    				});
+                    Microsoft.Maui.Handlers.ContentViewHandler.Mapper.AppendToMapping(
+                        nameof(Pages.Controls.CategoryChart),
+                        (handler, view) =>
+                        {
+                            if (
+                                view is Pages.Controls.CategoryChart
+                                && handler.PlatformView
+                                    is Microsoft.Maui.Platform.ContentPanel contentPanel
+                            )
+                            {
+                                contentPanel.IsTabStop = true;
+                            }
+                        }
+                    );
 #endif
                 })
                 .ConfigureFonts(fonts =>
@@ -34,8 +41,8 @@ namespace Zaliczenie.Mobile
                 });
 
 #if DEBUG
-    		builder.Logging.AddDebug();
-    		builder.Services.AddLogging(configure => configure.AddDebug());
+            builder.Logging.AddDebug();
+            builder.Services.AddLogging(configure => configure.AddDebug());
 #endif
 
             builder.Services.AddSingleton<ProjectRepository>();
@@ -48,8 +55,12 @@ namespace Zaliczenie.Mobile
             builder.Services.AddSingleton<ProjectListPageModel>();
             builder.Services.AddSingleton<ManageMetaPageModel>();
 
-            builder.Services.AddTransientWithShellRoute<ProjectDetailPage, ProjectDetailPageModel>("project");
-            builder.Services.AddTransientWithShellRoute<TaskDetailPage, TaskDetailPageModel>("task");
+            builder.Services.AddTransientWithShellRoute<ProjectDetailPage, ProjectDetailPageModel>(
+                "project"
+            );
+            builder.Services.AddTransientWithShellRoute<TaskDetailPage, TaskDetailPageModel>(
+                "task"
+            );
 
             return builder.Build();
         }

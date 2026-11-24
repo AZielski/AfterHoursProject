@@ -5,5 +5,5 @@ public enum IotDeviceType
     CameraVisible,
     CameraInfrared,
     DirectionalMicrophone,
-    Radar
+    Radar,
 }

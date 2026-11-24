@@ -7,5 +7,5 @@ public enum NeutralizationStatus
     Approved,
     Rejected,
     Executed,
-    Cancelled
+    Cancelled,
 }

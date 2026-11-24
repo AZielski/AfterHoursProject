@@ -6,5 +6,5 @@ public enum MediaKind
     Video,
     Infrared,
     Audio,
-    Radar
+    Radar,
 }

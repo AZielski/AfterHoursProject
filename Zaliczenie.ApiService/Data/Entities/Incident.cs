@@ -6,7 +6,9 @@ namespace Zaliczenie.ApiService.Data.Entities;
 public class Incident
 {
     public long Id { get; set; }
-    [MaxLength(30)] public required string CaseNumber { get; set; }        // np. "DR/2026/000123"
+
+    [MaxLength(30)]
+    public required string CaseNumber { get; set; } // np. "DR/2026/000123"
     public IncidentStatus Status { get; set; } = IncidentStatus.Open;
     public short? ThreatLevel { get; set; }
     public DateTime OpenedAt { get; set; }

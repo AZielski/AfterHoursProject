@@ -10,7 +10,9 @@ public class FieldVerification
     public Incident Incident { get; set; } = null!;
     public long DecisionId { get; set; }
     public Decision Decision { get; set; } = null!;
-    [MaxLength(200)] public required string AssignedUnit { get; set; }
+
+    [MaxLength(200)]
+    public required string AssignedUnit { get; set; }
     public DateTime OrderedAt { get; set; }
     public DateTime? ArrivedAt { get; set; }
     public DateTime? CompletedAt { get; set; }

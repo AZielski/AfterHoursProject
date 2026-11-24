@@ -35,7 +35,8 @@ namespace Zaliczenie.Mobile.Data
             try
             {
                 var createTableCmd = connection.CreateCommand();
-                createTableCmd.CommandText = @"
+                createTableCmd.CommandText =
+                    @"
             CREATE TABLE IF NOT EXISTS Tag (
                 ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 Title TEXT NOT NULL,
@@ -43,7 +44,8 @@ namespace Zaliczenie.Mobile.Data
             );";
                 await createTableCmd.ExecuteNonQueryAsync();
 
-                createTableCmd.CommandText = @"
+                createTableCmd.CommandText =
+                    @"
             CREATE TABLE IF NOT EXISTS ProjectsTags (
                 ProjectID INTEGER NOT NULL,
                 TagID INTEGER NOT NULL,
@@ -77,12 +79,14 @@ namespace Zaliczenie.Mobile.Data
             await using var reader = await selectCmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                tags.Add(new Tag
-                {
-                    ID = reader.GetInt32(0),
-                    Title = reader.GetString(1),
-                    Color = reader.GetString(2)
-                });
+                tags.Add(
+                    new Tag
+                    {
+                        ID = reader.GetInt32(0),
+                        Title = reader.GetString(1),
+                        Color = reader.GetString(2),
+                    }
+                );
             }
 
             return tags;
@@ -100,7 +104,8 @@ namespace Zaliczenie.Mobile.Data
             await connection.OpenAsync();
 
             var selectCmd = connection.CreateCommand();
-            selectCmd.CommandText = @"
+            selectCmd.CommandText =
+                @"
         SELECT t.*
         FROM Tag t
         JOIN ProjectsTags pt ON t.ID = pt.TagID
@@ -112,12 +117,14 @@ namespace Zaliczenie.Mobile.Data
             await using var reader = await selectCmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                tags.Add(new Tag
-                {
-                    ID = reader.GetInt32(0),
-                    Title = reader.GetString(1),
-                    Color = reader.GetString(2)
-                });
+                tags.Add(
+                    new Tag
+                    {
+                        ID = reader.GetInt32(0),
+                        Title = reader.GetString(1),
+                        Color = reader.GetString(2),
+                    }
+                );
             }
 
             return tags;
@@ -145,7 +152,7 @@ namespace Zaliczenie.Mobile.Data
                 {
                     ID = reader.GetInt32(0),
                     Title = reader.GetString(1),
-                    Color = reader.GetString(2)
+                    Color = reader.GetString(2),
                 };
             }
 
@@ -166,13 +173,15 @@ namespace Zaliczenie.Mobile.Data
             var saveCmd = connection.CreateCommand();
             if (item.ID == 0)
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
             INSERT INTO Tag (Title, Color) VALUES (@Title, @Color);
             SELECT last_insert_rowid();";
             }
             else
             {
-                saveCmd.CommandText = @"
+                saveCmd.CommandText =
+                    @"
             UPDATE Tag SET Title = @Title, Color = @Color WHERE ID = @ID";
                 saveCmd.Parameters.AddWithValue("@ID", item.ID);
             }
@@ -210,7 +219,8 @@ namespace Zaliczenie.Mobile.Data
             await connection.OpenAsync();
 
             var saveCmd = connection.CreateCommand();
-            saveCmd.CommandText = @"
+            saveCmd.CommandText =
+                @"
         INSERT INTO ProjectsTags (ProjectID, TagID) VALUES (@projectID, @tagID)";
             saveCmd.Parameters.AddWithValue("@projectID", projectID);
             saveCmd.Parameters.AddWithValue("@tagID", item.ID);
@@ -233,7 +243,8 @@ namespace Zaliczenie.Mobile.Data
 
             // First check if the association already exists
             var checkCmd = connection.CreateCommand();
-            checkCmd.CommandText = @"
+            checkCmd.CommandText =
+                @"
 			SELECT COUNT(*) FROM ProjectsTags 
 			WHERE ProjectID = @projectID AND TagID = @tagID";
             checkCmd.Parameters.AddWithValue("@projectID", projectID);
@@ -275,7 +286,8 @@ namespace Zaliczenie.Mobile.Data
             await connection.OpenAsync();
 
             var deleteCmd = connection.CreateCommand();
-            deleteCmd.CommandText = "DELETE FROM ProjectsTags WHERE ProjectID = @projectID AND TagID = @tagID";
+            deleteCmd.CommandText =
+                "DELETE FROM ProjectsTags WHERE ProjectID = @projectID AND TagID = @tagID";
             deleteCmd.Parameters.AddWithValue("@projectID", projectID);
             deleteCmd.Parameters.AddWithValue("@tagID", item.ID);
 

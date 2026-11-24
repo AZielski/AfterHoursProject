@@ -1,12 +1,15 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Zaliczenie.Mobile.Models;
 
 namespace Zaliczenie.Mobile.PageModels
 {
-    public partial class ProjectDetailPageModel : ObservableObject, IQueryAttributable, IProjectTaskPageModel
+    public partial class ProjectDetailPageModel
+        : ObservableObject,
+            IQueryAttributable,
+            IProjectTaskPageModel
     {
         private Project? _project;
         private readonly ProjectRepository _projectRepository;
@@ -48,16 +51,21 @@ namespace Zaliczenie.Mobile.PageModels
         public partial bool IsCategoryPickerExpanded { get; set; }
 
         [ObservableProperty]
-        public partial List<IconData> Icons { get; set; } = new List<IconData>
-        {
-            new IconData { Icon = FluentUI.ribbon_24_regular, Description = "Ribbon Icon" },
-            new IconData { Icon = FluentUI.ribbon_star_24_regular, Description = "Ribbon Star Icon" },
-            new IconData { Icon = FluentUI.trophy_24_regular, Description = "Trophy Icon" },
-            new IconData { Icon = FluentUI.badge_24_regular, Description = "Badge Icon" },
-            new IconData { Icon = FluentUI.book_24_regular, Description = "Book Icon" },
-            new IconData { Icon = FluentUI.people_24_regular, Description = "People Icon" },
-            new IconData { Icon = FluentUI.bot_24_regular, Description = "Bot Icon" }
-        };
+        public partial List<IconData> Icons { get; set; } =
+            new List<IconData>
+            {
+                new IconData { Icon = FluentUI.ribbon_24_regular, Description = "Ribbon Icon" },
+                new IconData
+                {
+                    Icon = FluentUI.ribbon_star_24_regular,
+                    Description = "Ribbon Star Icon",
+                },
+                new IconData { Icon = FluentUI.trophy_24_regular, Description = "Trophy Icon" },
+                new IconData { Icon = FluentUI.badge_24_regular, Description = "Badge Icon" },
+                new IconData { Icon = FluentUI.book_24_regular, Description = "Book Icon" },
+                new IconData { Icon = FluentUI.people_24_regular, Description = "People Icon" },
+                new IconData { Icon = FluentUI.bot_24_regular, Description = "Bot Icon" },
+            };
 
         [ObservableProperty]
         public partial ProjectTask? SelectedTask { get; set; }
@@ -66,10 +74,15 @@ namespace Zaliczenie.Mobile.PageModels
         [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
         public partial bool CanDelete { get; set; }
 
-        public bool HasCompletedTasks
-            => _project?.Tasks.Any(t => t.IsCompleted) ?? false;
+        public bool HasCompletedTasks => _project?.Tasks.Any(t => t.IsCompleted) ?? false;
 
-        public ProjectDetailPageModel(ProjectRepository projectRepository, TaskRepository taskRepository, CategoryRepository categoryRepository, TagRepository tagRepository, ModalErrorHandler errorHandler)
+        public ProjectDetailPageModel(
+            ProjectRepository projectRepository,
+            TaskRepository taskRepository,
+            CategoryRepository categoryRepository,
+            TagRepository tagRepository,
+            ModalErrorHandler errorHandler
+        )
         {
             _projectRepository = projectRepository;
             _taskRepository = taskRepository;
@@ -101,11 +114,9 @@ namespace Zaliczenie.Mobile.PageModels
             }
         }
 
-        private async Task LoadCategories() =>
-            Categories = await _categoryRepository.ListAsync();
+        private async Task LoadCategories() => Categories = await _categoryRepository.ListAsync();
 
-        private async Task LoadTags() =>
-            AllTags = await _tagRepository.ListAsync();
+        private async Task LoadTags() => AllTags = await _tagRepository.ListAsync();
 
         private async Task RefreshData()
         {
@@ -131,7 +142,9 @@ namespace Zaliczenie.Mobile.PageModels
 
                 if (_project.IsNullOrNew())
                 {
-                    _errorHandler.HandleError(new Exception($"Project with id {id} could not be found."));
+                    _errorHandler.HandleError(
+                        new Exception($"Project with id {id} could not be found.")
+                    );
                     return;
                 }
 
@@ -199,8 +212,7 @@ namespace Zaliczenie.Mobile.PageModels
         {
             if (_project is null)
             {
-                _errorHandler.HandleError(
-                    new Exception("Project is null. Cannot Save."));
+                _errorHandler.HandleError(new Exception("Project is null. Cannot Save."));
 
                 return;
             }
@@ -238,17 +250,21 @@ namespace Zaliczenie.Mobile.PageModels
             if (_project is null)
             {
                 _errorHandler.HandleError(
-                    new Exception("Project is null. Cannot navigate to task."));
+                    new Exception("Project is null. Cannot navigate to task.")
+                );
 
                 return;
             }
 
             // Pass the project so if this is a new project we can just add
             // the tasks to the project and then save them all from here.
-            await Shell.Current.GoToAsync($"task",
-                new ShellNavigationQueryParameters(){
-                    {TaskDetailPageModel.ProjectQueryKey, _project}
-                });
+            await Shell.Current.GoToAsync(
+                $"task",
+                new ShellNavigationQueryParameters()
+                {
+                    { TaskDetailPageModel.ProjectQueryKey, _project },
+                }
+            );
         }
 
         [RelayCommand(CanExecute = nameof(CanDelete))]
@@ -287,7 +303,9 @@ namespace Zaliczenie.Mobile.PageModels
             }
 
             AllTags = new(AllTags);
-            SemanticScreenReader.Announce($"{tag.Title} {(tag.IsSelected ? "selected" : "unselected")}");
+            SemanticScreenReader.Announce(
+                $"{tag.Title} {(tag.IsSelected ? "selected" : "unselected")}"
+            );
         }
 
         [RelayCommand]

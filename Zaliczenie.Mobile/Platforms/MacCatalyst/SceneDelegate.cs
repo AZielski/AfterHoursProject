@@ -3,7 +3,5 @@ using Foundation;
 namespace Zaliczenie.Mobile
 {
     [Register("SceneDelegate")]
-    public class SceneDelegate : MauiUISceneDelegate
-    {
-    }
+    public class SceneDelegate : MauiUISceneDelegate { }
 }

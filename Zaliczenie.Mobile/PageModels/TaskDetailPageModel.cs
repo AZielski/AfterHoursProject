@@ -29,7 +29,6 @@ namespace Zaliczenie.Mobile.PageModels
         [ObservableProperty]
         public partial int SelectedProjectIndex { get; set; } = -1;
 
-
         [ObservableProperty]
         public partial bool IsExistingProject { get; set; }
 
@@ -40,7 +39,11 @@ namespace Zaliczenie.Mobile.PageModels
         [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
         public partial bool CanDelete { get; set; }
 
-        public TaskDetailPageModel(ProjectRepository projectRepository, TaskRepository taskRepository, ModalErrorHandler errorHandler)
+        public TaskDetailPageModel(
+            ProjectRepository projectRepository,
+            TaskRepository taskRepository,
+            ModalErrorHandler errorHandler
+        )
         {
             _projectRepository = projectRepository;
             _taskRepository = taskRepository;
@@ -97,7 +100,9 @@ namespace Zaliczenie.Mobile.PageModels
             {
                 if (_task is null)
                 {
-                    _errorHandler.HandleError(new Exception($"Task with id {taskId} could not be found."));
+                    _errorHandler.HandleError(
+                        new Exception($"Task with id {taskId} could not be found.")
+                    );
                     return;
                 }
 
@@ -107,10 +112,7 @@ namespace Zaliczenie.Mobile.PageModels
             }
             else
             {
-                _task = new ProjectTask()
-                {
-                    ProjectID = Project?.ID ?? 0
-                };
+                _task = new ProjectTask() { ProjectID = Project?.ID ?? 0 };
             }
         }
 
@@ -132,7 +134,8 @@ namespace Zaliczenie.Mobile.PageModels
             if (_task is null)
             {
                 _errorHandler.HandleError(
-                    new Exception("Task or project is null. The task could not be saved."));
+                    new Exception("Task or project is null. The task could not be saved.")
+                );
 
                 return;
             }
@@ -164,7 +167,8 @@ namespace Zaliczenie.Mobile.PageModels
             if (_task is null || Project is null)
             {
                 _errorHandler.HandleError(
-                    new Exception("Task is null. The task could not be deleted."));
+                    new Exception("Task is null. The task could not be deleted.")
+                );
 
                 return;
             }

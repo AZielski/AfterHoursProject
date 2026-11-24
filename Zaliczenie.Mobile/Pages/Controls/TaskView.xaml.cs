@@ -10,11 +10,13 @@ namespace Zaliczenie.Mobile.Pages.Controls
             InitializeComponent();
         }
 
-        public static readonly BindableProperty TaskCompletedCommandProperty = BindableProperty.Create(
-            nameof(TaskCompletedCommand),
-            typeof(ICommand),
-            typeof(TaskView),
-            null);
+        public static readonly BindableProperty TaskCompletedCommandProperty =
+            BindableProperty.Create(
+                nameof(TaskCompletedCommand),
+                typeof(ICommand),
+                typeof(TaskView),
+                null
+            );
 
         public ICommand TaskCompletedCommand
         {

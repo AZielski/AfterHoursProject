@@ -7,5 +7,5 @@ public enum ReportStatus
     FieldVerification,
     Confirmed,
     Rejected,
-    Closed
+    Closed,
 }

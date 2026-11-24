@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Logging;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Zaliczenie.Mobile.Models;
 
 namespace Zaliczenie.Mobile.Data
@@ -14,7 +14,13 @@ namespace Zaliczenie.Mobile.Data
         private readonly ILogger<SeedDataService> _logger;
         private readonly SemaphoreSlim _seedLock = new(1, 1);
 
-        public SeedDataService(ProjectRepository projectRepository, TaskRepository taskRepository, TagRepository tagRepository, CategoryRepository categoryRepository, ILogger<SeedDataService> logger)
+        public SeedDataService(
+            ProjectRepository projectRepository,
+            TaskRepository taskRepository,
+            TagRepository tagRepository,
+            CategoryRepository categoryRepository,
+            ILogger<SeedDataService> logger
+        )
         {
             _projectRepository = projectRepository;
             _taskRepository = taskRepository;
@@ -38,7 +44,9 @@ namespace Zaliczenie.Mobile.Data
 
         private async Task LoadSeedDataCoreAsync()
         {
-            await using Stream templateStream = await FileSystem.OpenAppPackageFileAsync(_seedDataFilePath);
+            await using Stream templateStream = await FileSystem.OpenAppPackageFileAsync(
+                _seedDataFilePath
+            );
             using var reader = new StreamReader(templateStream);
 
             ProjectsJson payload;
@@ -105,7 +113,9 @@ namespace Zaliczenie.Mobile.Data
         private static ProjectsJson DeserializeSeedData(string json)
         {
             using JsonDocument document = JsonDocument.Parse(json);
-            JsonElement projectsElement = document.RootElement.GetProperty(nameof(ProjectsJson.Projects));
+            JsonElement projectsElement = document.RootElement.GetProperty(
+                nameof(ProjectsJson.Projects)
+            );
             var projects = new List<Project>();
 
             foreach (JsonElement projectElement in projectsElement.EnumerateArray())
@@ -115,9 +125,11 @@ namespace Zaliczenie.Mobile.Data
                     Name = GetRequiredString(projectElement, nameof(Project.Name)),
                     Description = GetRequiredString(projectElement, nameof(Project.Description)),
                     Icon = GetRequiredString(projectElement, nameof(Project.Icon)),
-                    Category = DeserializeCategory(projectElement.GetProperty(nameof(Project.Category))),
+                    Category = DeserializeCategory(
+                        projectElement.GetProperty(nameof(Project.Category))
+                    ),
                     Tasks = DeserializeTasks(projectElement.GetProperty(nameof(Project.Tasks))),
-                    Tags = DeserializeTags(projectElement.GetProperty(nameof(Project.Tags)))
+                    Tags = DeserializeTags(projectElement.GetProperty(nameof(Project.Tags))),
                 };
 
                 projects.Add(project);
@@ -130,7 +142,7 @@ namespace Zaliczenie.Mobile.Data
             new()
             {
                 Title = GetRequiredString(categoryElement, nameof(Category.Title)),
-                Color = GetRequiredString(categoryElement, nameof(Category.Color))
+                Color = GetRequiredString(categoryElement, nameof(Category.Color)),
             };
 
         private static List<ProjectTask> DeserializeTasks(JsonElement tasksElement)
@@ -138,11 +150,15 @@ namespace Zaliczenie.Mobile.Data
             var tasks = new List<ProjectTask>();
             foreach (JsonElement taskElement in tasksElement.EnumerateArray())
             {
-                tasks.Add(new ProjectTask
-                {
-                    Title = GetRequiredString(taskElement, nameof(ProjectTask.Title)),
-                    IsCompleted = taskElement.GetProperty(nameof(ProjectTask.IsCompleted)).GetBoolean()
-                });
+                tasks.Add(
+                    new ProjectTask
+                    {
+                        Title = GetRequiredString(taskElement, nameof(ProjectTask.Title)),
+                        IsCompleted = taskElement
+                            .GetProperty(nameof(ProjectTask.IsCompleted))
+                            .GetBoolean(),
+                    }
+                );
             }
 
             return tasks;
@@ -153,11 +169,13 @@ namespace Zaliczenie.Mobile.Data
             var tags = new List<Tag>();
             foreach (JsonElement tagElement in tagsElement.EnumerateArray())
             {
-                tags.Add(new Tag
-                {
-                    Title = GetRequiredString(tagElement, nameof(Tag.Title)),
-                    Color = GetRequiredString(tagElement, nameof(Tag.Color))
-                });
+                tags.Add(
+                    new Tag
+                    {
+                        Title = GetRequiredString(tagElement, nameof(Tag.Title)),
+                        Color = GetRequiredString(tagElement, nameof(Tag.Color)),
+                    }
+                );
             }
 
             return tags;
@@ -165,7 +183,7 @@ namespace Zaliczenie.Mobile.Data
 
         private static string GetRequiredString(JsonElement element, string propertyName) =>
             element.GetProperty(propertyName).GetString()
-                ?? throw new InvalidDataException($"Seed data property '{propertyName}' was null.");
+            ?? throw new InvalidDataException($"Seed data property '{propertyName}' was null.");
 
         private async Task ClearTablesAsync()
         {

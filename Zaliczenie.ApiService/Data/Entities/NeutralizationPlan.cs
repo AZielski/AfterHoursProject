@@ -10,7 +10,9 @@ public class NeutralizationPlan
     public Incident Incident { get; set; } = null!;
     public long TrackedObjectId { get; set; }
     public TrackedObject TrackedObject { get; set; } = null!;
-    [MaxLength(50)] public required string Method { get; set; }
+
+    [MaxLength(50)]
+    public required string Method { get; set; }
     public string? Parameters { get; set; }
     public double? SafeZoneLat { get; set; }
     public double? SafeZoneLon { get; set; }

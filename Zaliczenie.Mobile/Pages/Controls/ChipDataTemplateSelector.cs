@@ -9,7 +9,10 @@ namespace Zaliczenie.Mobile.Pages.Controls
 
         protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
         {
-            return ((item as Tag)?.IsSelected ?? false ? SelectedTagTemplate : NormalTagTemplate) ?? throw new InvalidOperationException("DataTemplates SelectedTagTemplate and NormalTagTemplate must be set to a non-null value.");
+            return ((item as Tag)?.IsSelected ?? false ? SelectedTagTemplate : NormalTagTemplate)
+                ?? throw new InvalidOperationException(
+                    "DataTemplates SelectedTagTemplate and NormalTagTemplate must be set to a non-null value."
+                );
         }
     }
 }

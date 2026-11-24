@@ -3,5 +3,5 @@
 public enum ClassificationSource
 {
     Ai,
-    Officer
+    Officer,
 }
