@@ -4,5 +4,8 @@ namespace Zaliczenie.Mobile.Services.Interfaces;
 
 public interface ILocationService
 {
-    Task<LocationResultDto> GetCurrentLocationAsync(bool allowCached, CancellationToken cancellationToken = default);
+    Task<LocationResultDto> GetCurrentLocationAsync(
+        bool allowCached,
+        CancellationToken cancellationToken = default
+    );
 }

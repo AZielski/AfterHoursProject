@@ -10,4 +10,5 @@ public sealed record LocationResultDto(
     double? AccuracyMeters,
     double? AltitudeMeters,
     DateTimeOffset TimestampUtc,
-    bool IsFromMockProvider);
+    bool IsFromMockProvider
+);

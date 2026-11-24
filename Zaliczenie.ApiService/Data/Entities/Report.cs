@@ -20,4 +20,5 @@ public class Report
     public string? DeviceInfo { get; set; }
     public List<ReportStatusHistory> StatusHistory { get; set; } = [];
     public List<MediaFile> MediaFiles { get; set; } = [];
+    public Guid? ClientReportId { get; set; }
 }

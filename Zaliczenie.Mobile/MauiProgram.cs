@@ -1,7 +1,9 @@
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using Syncfusion.Maui.Toolkit.Hosting;
+using Zaliczenie.Mobile.Services.Handlers;
 using Zaliczenie.Mobile.Services.Interfaces;
 
 namespace Zaliczenie.Mobile
@@ -29,10 +31,37 @@ namespace Zaliczenie.Mobile
 #endif
             builder.AddServiceDefaults();
 
-            builder.Services.AddHttpClient<DroneApiClient>(c =>
-            {
-                c.BaseAddress = new Uri("https+http://apiservice");
-            });
+            builder
+                .Services.AddHttpClient<DroneApiClient>(c =>
+                {
+                    c.BaseAddress = new Uri("https+http://apiservice");
+                })
+                .AddHttpMessageHandler<UserSessionHandler>();
+
+            builder
+                .Services.AddHttpClient<ReportsApiClient>(client =>
+                {
+                    client.BaseAddress = new Uri("https+http://apiservice");
+                    client.Timeout = Timeout.InfiniteTimeSpan;
+                })
+                .AddHttpMessageHandler<UserSessionHandler>()
+                .ConfigureAdditionalHttpMessageHandlers((handlers, _) =>
+                {
+                    for (var i = handlers.Count - 1; i >= 0; i--)
+                    {
+                        if (handlers[i] is ResilienceHandler)
+                        {
+                            handlers.RemoveAt(i);
+                        }
+                    }
+                })
+                .AddStandardResilienceHandler(options =>
+                {
+                    options.AttemptTimeout.Timeout = TimeSpan.FromMinutes(2);
+                    options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(3);
+                    options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(4);
+                    options.Retry.DisableForUnsafeHttpMethods();
+                });
 
             builder.Services.AddSingleton<NewReportPageModel>();
             builder.Services.AddSingleton<NewReportPage>();
@@ -40,10 +69,16 @@ namespace Zaliczenie.Mobile
             builder.Services.AddSingleton<MyReportsPage>();
             builder.Services.AddSingleton(Geolocation.Default);
             builder.Services.AddSingleton<ILocationService, LocationService>();
+            builder.Services.AddSingleton(MediaPicker.Default);
+            builder.Services.AddSingleton<IMediaCaptureService, MediaCaptureService>();
+            builder.Services.AddSingleton<IUserSession, DevUserSession>();
 
+            builder.Services.AddTransient<UserSessionHandler>();
             builder.Services.AddTransient<DiagnosticsPage>();
 
-            builder.Services.AddTransientWithShellRoute<ReportDetailPage, ReportDetailPageModel>("report");
+            builder.Services.AddTransientWithShellRoute<ReportDetailPage, ReportDetailPageModel>(
+                "report"
+            );
 
             return builder.Build();
         }

@@ -1,20 +1,47 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Zaliczenie.Contracts;
 using Zaliczenie.Mobile.Exceptions;
 using Zaliczenie.Mobile.Models;
+using Zaliczenie.Mobile.Models.Enums;
 using Zaliczenie.Mobile.Services.Interfaces;
 
 namespace Zaliczenie.Mobile.PageModels;
 
-public partial class NewReportPageModel(ILocationService locationService) : ObservableObject
+public partial class NewReportPageModel(
+    ILocationService locationService,
+    IMediaCaptureService mediaCaptureService,
+    ReportsApiClient reportsApi
+) : ObservableObject
 {
+    private Guid clientReportId = Guid.NewGuid();
+
+    partial void OnMediaChanged(CapturedMedia? value) => clientReportId = Guid.NewGuid();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand), nameof(TakePhotoCommand),
+                                nameof(RecordVideoCommand), nameof(RemoveMediaCommand))]
+    public partial bool IsSubmitting { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UploadProgressText))]
+    public partial double UploadProgress { get; set; }
+
+    public string UploadProgressText => $"Wysyłanie… {UploadProgress:P0}";
+
+    private bool CanEditMedia() => !IsSubmitting;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MediaText))]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     public partial string? MediaPath { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LocationText), nameof(LocationWarning), nameof(HasLocationWarning))]
+    [NotifyPropertyChangedFor(
+        nameof(LocationText),
+        nameof(LocationWarning),
+        nameof(HasLocationWarning)
+    )]
     [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     public partial LocationResultDto? Location { get; set; }
 
@@ -25,35 +52,124 @@ public partial class NewReportPageModel(ILocationService locationService) : Obse
     [ObservableProperty]
     public partial bool IsLocating { get; set; }
 
-    public string LocationText => Location is { } l
-        ? $"{l.Latitude:F5}, {l.Longitude:F5}\n±{l.AccuracyMeters:F0} m · pomiar {l.TimestampUtc.ToLocalTime():HH:mm:ss}"
-        : LocationError ?? "Ustalanie lokalizacji…";
+    public string LocationText =>
+        Location is { } l
+            ? $"{l.Latitude:F5}, {l.Longitude:F5}\n±{l.AccuracyMeters:F0} m · pomiar {l.TimestampUtc.ToLocalTime():HH:mm:ss}"
+            : LocationError ?? "Ustalanie lokalizacji…";
 
     [ObservableProperty]
-    public partial DateTime? CapturedAtUtc { get; set; }
+    [NotifyPropertyChangedFor(
+        nameof(MediaText),
+        nameof(PhotoPreview),
+        nameof(IsPhoto),
+        nameof(HasMedia)
+    )]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
+    public partial CapturedMedia? Media { get; set; }
+
+    public bool HasMedia => Media is not null;
+    public bool IsPhoto => Media?.Kind == MediaKind.Photo;
+    public ImageSource? PhotoPreview => IsPhoto ? ImageSource.FromFile(Media!.FilePath) : null;
+
+    public string MediaText =>
+        Media switch
+        {
+            null => "Brak zdjęcia ani nagrania",
+            { Kind: MediaKind.Photo } m =>
+                $"Zdjęcie · {m.SizeBytes / 1024.0 / 1024.0:F1} MB · {m.CapturedAtUtc.ToLocalTime():HH:mm:ss}",
+            { } m =>
+                $"Nagranie {m.Duration:m\\:ss} · {m.SizeBytes / 1024.0 / 1024.0:F1} MB · {m.CapturedAtUtc.ToLocalTime():HH:mm:ss}",
+        };
 
     [ObservableProperty]
     public partial string? Description { get; set; }
 
-    public string MediaText => MediaPath is null ? "Brak zdjęcia ani nagrania" : $"Dodano: {Path.GetFileName(MediaPath)}";
+    [RelayCommand(CanExecute = nameof(CanEditMedia))]
+    private Task TakePhotoAsync() => CaptureAsync(mediaCaptureService.CapturePhotoAsync);
 
-    [RelayCommand]
-    private void TakePhoto() => MediaPath = "atrapa_zdjecie.jpg";
+    [RelayCommand(CanExecute = nameof(CanEditMedia))]
+    private Task RecordVideoAsync() => CaptureAsync(mediaCaptureService.CaptureVideoAsync);
 
-    [RelayCommand]
-    private void RecordVideo() => MediaPath = "atrapa_wideo.mp4";
-
-    public string? LocationWarning => Location switch
+    private async Task CaptureAsync(Func<Task<CapturedMedia?>> capture)
     {
-        null => null,
-        { IsFromMockProvider: true } => "Uwaga: lokalizacja pochodzi z aplikacji symulującej GPS.",
-        { AccuracyMeters: > 100 } => "Niska dokładność. Czy nadano tylko przybliżoną lokalizację?",
-        _ => null
-    };
+        try
+        {
+            var captured = await capture();
+            if (captured is null)
+            {
+                return;
+            }
+
+            if (Media is not null)
+            {
+                mediaCaptureService.Delete(Media);
+            }
+
+            Media = captured;
+
+            if (
+                Location is null
+                || captured.CapturedAtUtc - Location.TimestampUtc.UtcDateTime
+                    > TimeSpan.FromMinutes(2)
+            )
+            {
+                await LoadLocationAsync(allowCached: true);
+            }
+        }
+        catch (MediaCaptureException ex)
+        {
+            if (
+                ex.CanOpenSettings
+                && await Shell.Current.DisplayAlertAsync(
+                    "Aparat",
+                    ex.Message,
+                    "Otwórz ustawienia",
+                    "Anuluj"
+                )
+            )
+            {
+                AppInfo.Current.ShowSettingsUI();
+            }
+            else if (!ex.CanOpenSettings)
+            {
+                await Shell.Current.DisplayAlertAsync("Aparat", ex.Message, "OK");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Aparat: nieoczekiwany błąd: {ex}");
+            await Shell.Current.DisplayAlertAsync(
+                "Aparat",
+                "Nie udało się dodać zdjęcia ani nagrania. Spróbuj ponownie.",
+                "OK"
+            );
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditMedia))]
+    private void RemoveMedia()
+    {
+        if (Media is null)
+            return;
+
+        mediaCaptureService.Delete(Media);
+        Media = null;
+    }
+
+    public string? LocationWarning =>
+        Location switch
+        {
+            null => null,
+            { IsFromMockProvider: true } =>
+                "Uwaga: lokalizacja pochodzi z aplikacji symulującej GPS.",
+            { AccuracyMeters: > 100 } =>
+                "Niska dokładność. Czy nadano tylko przybliżoną lokalizację?",
+            _ => null,
+        };
 
     public bool HasLocationWarning => LocationWarning is not null;
 
-    private bool CanSubmit() => MediaPath is not null && Location is not null;
+    private bool CanSubmit() => Media is not null && Location is not null && !IsSubmitting;
 
     private async Task LoadLocationAsync(bool allowCached)
     {
@@ -74,8 +190,15 @@ public partial class NewReportPageModel(ILocationService locationService) : Obse
             Location = null;
             LocationError = ex.Message;
 
-            if (ex.CanOpenSettings
-                && await Shell.Current.DisplayAlertAsync("Brak uprawnienia", ex.Message, "Otwórz ustawienia", "Anuluj"))
+            if (
+                ex.CanOpenSettings
+                && await Shell.Current.DisplayAlertAsync(
+                    "Brak uprawnienia",
+                    ex.Message,
+                    "Otwórz ustawienia",
+                    "Anuluj"
+                )
+            )
             {
                 AppInfo.Current.ShowSettingsUI();
             }
@@ -98,10 +221,50 @@ public partial class NewReportPageModel(ILocationService locationService) : Obse
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task SubmitAsync()
     {
-        await Shell.Current.DisplayAlertAsync("Zgłoszenie", "Wysyłanie dojdzie w etapie M5.", "OK");
+        var media = Media!;
+        var location = Location!;
 
-        MediaPath = null;
-        CapturedAtUtc = null;
-        Description = null;
+        var metadata = new CreateReportMetadata(
+            ClientReportId: clientReportId,
+            CapturedAtUtc: media.CapturedAtUtc,
+            Latitude: location.Latitude,
+            Longitude: location.Longitude,
+            GpsAccuracyMeters: location.AccuracyMeters,
+            AltitudeMeters: location.AltitudeMeters,
+            LocationTimestampUtc: location.TimestampUtc.UtcDateTime,
+            LocationFromMockProvider: location.IsFromMockProvider,
+            Description: string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+            MediaSha256: media.Sha256,
+            MediaDurationSeconds: media.Duration?.TotalSeconds,
+            DeviceModel: DeviceInfo.Current.Model,
+            AppVersion: AppInfo.Current.VersionString);
+
+        IsSubmitting = true;
+        UploadProgress = 0;
+        try
+        {
+            var progress = new Progress<double>(p => UploadProgress = p);
+            var result = await reportsApi.SubmitAsync(metadata, media, progress, CancellationToken.None);
+
+            mediaCaptureService.Delete(media);
+            Media = null;
+            Description = null;
+
+            await Shell.Current.DisplayAlertAsync("Zgłoszenie wysłane",
+                result.AlreadyExisted
+                    ? $"To zgłoszenie zostało już wcześniej przyjęte (nr {result.Id})."
+                    : $"Dziękujemy! Zgłoszenie nr {result.Id} zostało przyjęte.",
+                "OK");
+
+            await Shell.Current.GoToAsync("//mine");
+        }
+        catch (ReportSubmitException ex)
+        {
+            await Shell.Current.DisplayAlertAsync("Nie wysłano", ex.Message, "OK");
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
     }
 }

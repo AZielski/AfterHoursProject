@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
+using Zaliczenie.ApiService.Endpoints;
+using Zaliczenie.ApiService.Storage;
+using Zaliczenie.ApiService.Storage.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,19 +18,10 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddOpenApi();
 
-builder
-    .Services.AddAuthentication()
-    .AddKeycloakJwtBearer(
-        serviceName: "keycloak",
-        realm: "mobywatel-mock",
-        options =>
-        {
-            options.Audience = "zaliczenie-api";
-            options.RequireHttpsMetadata = false;
-        }
-    );
-
 builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
+builder.AddDroneAuth();
+
+builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 
 var app = builder.Build();
 app.UseAuthentication();
@@ -44,6 +39,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+app.MapReportEndpoints();
 
 app.MapGet("/", () => "API service is running.");
 

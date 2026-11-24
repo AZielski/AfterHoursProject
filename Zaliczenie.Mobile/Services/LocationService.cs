@@ -10,7 +10,10 @@ public class LocationService(IGeolocation geolocation) : ILocationService
     private const double MaxCachedAccuracyMeters = 50;
     private static readonly TimeSpan MeasurementTimeout = TimeSpan.FromSeconds(15);
 
-    public async Task<LocationResultDto> GetCurrentLocationAsync(bool allowCached, CancellationToken cancellationToken = default)
+    public async Task<LocationResultDto> GetCurrentLocationAsync(
+        bool allowCached,
+        CancellationToken cancellationToken = default
+    )
     {
         await EnsurePermissionAsync();
 
@@ -20,9 +23,11 @@ public class LocationService(IGeolocation geolocation) : ILocationService
             {
                 var last = await geolocation.GetLastKnownLocationAsync();
 
-                if (last is not null
+                if (
+                    last is not null
                     && DateTimeOffset.UtcNow - last.Timestamp < MaxCachedAge
-                    && last.Accuracy is <= MaxCachedAccuracyMeters)
+                    && last.Accuracy is <= MaxCachedAccuracyMeters
+                )
                 {
                     return Map(last);
                 }
@@ -34,11 +39,14 @@ public class LocationService(IGeolocation geolocation) : ILocationService
             return current is not null
                 ? Map(current)
                 : throw new LocationUnavailableException(
-                    "Nie udało się ustalić lokalizacji. Wyjdź na otwartą przestrzeń i spróbuj ponownie.");
+                    "Nie udało się ustalić lokalizacji. Wyjdź na otwartą przestrzeń i spróbuj ponownie."
+                );
         }
         catch (FeatureNotEnabledException)
         {
-            throw new LocationUnavailableException("Lokalizacja w telefonie jest wyłączona. Włącz ją i spróbuj ponownie.");
+            throw new LocationUnavailableException(
+                "Lokalizacja w telefonie jest wyłączona. Włącz ją i spróbuj ponownie."
+            );
         }
         catch (FeatureNotSupportedException)
         {
@@ -49,7 +57,8 @@ public class LocationService(IGeolocation geolocation) : ILocationService
     private static async Task EnsurePermissionAsync()
     {
         var status = await MainThread.InvokeOnMainThreadAsync(
-            Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>);
+            Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>
+        );
 
         if (status == PermissionStatus.Granted)
         {
@@ -57,19 +66,26 @@ public class LocationService(IGeolocation geolocation) : ILocationService
         }
 
         status = await MainThread.InvokeOnMainThreadAsync(
-            Permissions.RequestAsync<Permissions.LocationWhenInUse>);
+            Permissions.RequestAsync<Permissions.LocationWhenInUse>
+        );
 
         if (status != PermissionStatus.Granted)
             throw new LocationUnavailableException(
-                "Aplikacja nie ma dostępu do lokalizacji, a bez niej nie można wysłać zgłoszenia. " +
-                "Nadaj uprawnienie w ustawieniach aplikacji.",
-                canOpenSettings: true);
+                "Aplikacja nie ma dostępu do lokalizacji, a bez niej nie można wysłać zgłoszenia. "
+                    + "Nadaj uprawnienie w ustawieniach aplikacji.",
+                canOpenSettings: true
+            );
     }
 
     private static LocationResultDto Map(Location location)
     {
         return new(
-        location.Latitude, location.Longitude, location.Accuracy, location.Altitude,
-        location.Timestamp.ToUniversalTime(), location.IsFromMockProvider);
+            location.Latitude,
+            location.Longitude,
+            location.Accuracy,
+            location.Altitude,
+            location.Timestamp.ToUniversalTime(),
+            location.IsFromMockProvider
+        );
     }
 }

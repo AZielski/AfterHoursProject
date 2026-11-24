@@ -64,6 +64,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.ReporterId, x.ReportedAt }).IsDescending(false, true);
             e.HasIndex(x => new { x.Status, x.ReceivedAt }).IsDescending(false, true);
             e.HasIndex(x => new { x.Latitude, x.Longitude });
+            e.HasIndex(x => new { x.ReporterId, x.ClientReportId })
+                .IsUnique()
+                .HasFilter("client_report_id IS NOT NULL");
 
             e.ToTable(t =>
             {

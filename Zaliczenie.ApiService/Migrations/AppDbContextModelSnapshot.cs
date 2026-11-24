@@ -801,6 +801,10 @@ namespace Zaliczenie.ApiService.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid?>("ClientReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_report_id");
+
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
@@ -857,6 +861,11 @@ namespace Zaliczenie.ApiService.Migrations
 
                     b.HasIndex("Latitude", "Longitude")
                         .HasDatabaseName("ix_reports_latitude_longitude");
+
+                    b.HasIndex("ReporterId", "ClientReportId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reports_reporter_id_client_report_id")
+                        .HasFilter("client_report_id IS NOT NULL");
 
                     b.HasIndex("ReporterId", "ReportedAt")
                         .IsDescending(false, true)
