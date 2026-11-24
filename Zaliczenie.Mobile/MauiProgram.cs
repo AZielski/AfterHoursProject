@@ -1,6 +1,8 @@
 using CommunityToolkit.Maui;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Syncfusion.Maui.Toolkit.Hosting;
+using Zaliczenie.Mobile.Services.Interfaces;
 
 namespace Zaliczenie.Mobile
 {
@@ -13,25 +15,6 @@ namespace Zaliczenie.Mobile
                 .UseMauiApp<App>()
                 .UseMauiCommunityToolkit()
                 .ConfigureSyncfusionToolkit()
-                .ConfigureMauiHandlers(handlers =>
-                {
-#if WINDOWS
-                    Microsoft.Maui.Handlers.ContentViewHandler.Mapper.AppendToMapping(
-                        nameof(Pages.Controls.CategoryChart),
-                        (handler, view) =>
-                        {
-                            if (
-                                view is Pages.Controls.CategoryChart
-                                && handler.PlatformView
-                                    is Microsoft.Maui.Platform.ContentPanel contentPanel
-                            )
-                            {
-                                contentPanel.IsTabStop = true;
-                            }
-                        }
-                    );
-#endif
-                })
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -44,23 +27,23 @@ namespace Zaliczenie.Mobile
             builder.Logging.AddDebug();
             builder.Services.AddLogging(configure => configure.AddDebug());
 #endif
+            builder.AddServiceDefaults();
 
-            builder.Services.AddSingleton<ProjectRepository>();
-            builder.Services.AddSingleton<TaskRepository>();
-            builder.Services.AddSingleton<CategoryRepository>();
-            builder.Services.AddSingleton<TagRepository>();
-            builder.Services.AddSingleton<SeedDataService>();
-            builder.Services.AddSingleton<ModalErrorHandler>();
-            builder.Services.AddSingleton<MainPageModel>();
-            builder.Services.AddSingleton<ProjectListPageModel>();
-            builder.Services.AddSingleton<ManageMetaPageModel>();
+            builder.Services.AddHttpClient<DroneApiClient>(c =>
+            {
+                c.BaseAddress = new Uri("https+http://apiservice");
+            });
 
-            builder.Services.AddTransientWithShellRoute<ProjectDetailPage, ProjectDetailPageModel>(
-                "project"
-            );
-            builder.Services.AddTransientWithShellRoute<TaskDetailPage, TaskDetailPageModel>(
-                "task"
-            );
+            builder.Services.AddSingleton<NewReportPageModel>();
+            builder.Services.AddSingleton<NewReportPage>();
+            builder.Services.AddSingleton<MyReportsPageModel>();
+            builder.Services.AddSingleton<MyReportsPage>();
+            builder.Services.AddSingleton(Geolocation.Default);
+            builder.Services.AddSingleton<ILocationService, LocationService>();
+
+            builder.Services.AddTransient<DiagnosticsPage>();
+
+            builder.Services.AddTransientWithShellRoute<ReportDetailPage, ReportDetailPageModel>("report");
 
             return builder.Build();
         }

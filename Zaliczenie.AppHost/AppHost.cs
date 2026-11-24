@@ -13,6 +13,15 @@ var apiService = builder
     .WaitFor(db)
     .WithHttpHealthCheck("/health");
 
+var apiTunnel = builder
+    .AddDevTunnel("api-tunnel")
+    .WithAnonymousAccess()
+    .WithReference(apiService.GetEndpoint("https"));
+
+var mobile = builder.AddMauiProject("mobile", "../Zaliczenie.Mobile/Zaliczenie.Mobile.csproj");
+
+mobile.AddAndroidEmulator().WithOtlpDevTunnel().WithReference(apiService, apiTunnel);
+
 builder
     .AddDotnetProject("webfrontend", "../Zaliczenie.Web/Zaliczenie.Web.csproj")
     .WithExternalHttpEndpoints()

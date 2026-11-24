@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+             x:Class="Zaliczenie.Mobile.Pages.NewReportPage"
+             x:DataType="pm:NewReportPageModel"
+             Title="Nowe zgłoszenie">
+    <ContentPage.Behaviors>
+        <toolkit:EventToCommandBehavior EventName="Appearing" Command="{Binding AppearingCommand}" />
+    </ContentPage.Behaviors>
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="16">
+
+            <Border Padding="16" StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="1. Zdjęcie lub nagranie nieba" FontAttributes="Bold" />
+                    <Label Text="{Binding MediaText}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Zdjęcie" Command="{Binding TakePhotoCommand}" />
+                        <Button Text="Wideo" Command="{Binding RecordVideoCommand}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="2. Lokalizacja i czas" FontAttributes="Bold" />
+                    <HorizontalStackLayout Spacing="8">
+                        <ActivityIndicator IsRunning="{Binding IsLocating}" IsVisible="{Binding IsLocating}"
+                               HeightRequest="20" WidthRequest="20" />
+                        <Label Text="{Binding LocationText}" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding LocationWarning}" IsVisible="{Binding HasLocationWarning}"
+               TextColor="#D97706" FontSize="12" />
+                    <Button Text="Odśwież lokalizację" Command="{Binding RefreshLocationCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="3. Opis (opcjonalnie)" FontAttributes="Bold" />
+                    <Editor Text="{Binding Description}" Placeholder="Co widzisz? Kierunek lotu, dźwięk…"
+                            AutoSize="TextChanges" MaxLength="500" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Wyślij zgłoszenie" Command="{Binding SubmitCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

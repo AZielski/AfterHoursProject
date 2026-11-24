@@ -47,6 +47,17 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/", () => "API service is running.");
 
+app.MapGet(
+    "/ping",
+    () =>
+        new
+        {
+            Status = "ok",
+            Service = "Zaliczenie.ApiService",
+            ServerTimeUtc = DateTime.UtcNow,
+        }
+);
+
 app.MapDefaultEndpoints();
 
 app.Run();

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+             xmlns:m="clr-namespace:Zaliczenie.Mobile.Models"
+             x:Class="Zaliczenie.Mobile.Pages.MyReportsPage"
+             x:DataType="pm:MyReportsPageModel"
+             Title="Moje zgłoszenia">
+
+    <ContentPage.Behaviors>
+        <!-- Przy każdym wejściu na stronę wykonaj LoadCommand -->
+        <toolkit:EventToCommandBehavior EventName="Appearing" Command="{Binding LoadCommand}" />
+    </ContentPage.Behaviors>
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+        <CollectionView ItemsSource="{Binding Reports}" Margin="16">
+            <CollectionView.EmptyView>
+                <Label Text="Nie masz jeszcze żadnych zgłoszeń." HorizontalOptions="Center" Margin="0,40" />
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="m:ReportListItem">
+                    <Border Padding="16" Margin="0,0,0,12" StrokeShape="RoundRectangle 12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type pm:MyReportsPageModel}},
+                                                  Path=OpenCommand, x:DataType=pm:MyReportsPageModel}"
+                                CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding ReportedAtText}" FontAttributes="Bold" />
+                            <Label Grid.Row="1" Text="{Binding LocationText}" FontSize="12" />
+                            <Border Grid.Column="1" Grid.RowSpan="2" VerticalOptions="Center"
+                                    BackgroundColor="{Binding StatusColor}" StrokeThickness="0"
+                                    Padding="10,4" StrokeShape="RoundRectangle 12">
+                                <Label Text="{Binding StatusText}" TextColor="White" FontSize="12" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </RefreshView>
+</ContentPage>

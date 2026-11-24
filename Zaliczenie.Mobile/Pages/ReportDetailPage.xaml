@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+             x:Class="Zaliczenie.Mobile.Pages.ReportDetailPage"
+             x:DataType="pm:ReportDetailPageModel"
+             Title="Szczegóły zgłoszenia">
+    <VerticalStackLayout Padding="20" Spacing="12">
+        <Border BackgroundColor="{Binding Report.StatusColor}" StrokeThickness="0"
+                Padding="12,6" StrokeShape="RoundRectangle 12" HorizontalOptions="Start">
+            <Label Text="{Binding Report.StatusText}" TextColor="White" FontAttributes="Bold" />
+        </Border>
+
+        <Label Text="Data zgłoszenia" FontAttributes="Bold" />
+        <Label Text="{Binding Report.ReportedAtText}" />
+
+        <Label Text="Lokalizacja" FontAttributes="Bold" />
+        <Label Text="{Binding Report.LocationText}" />
+
+        <Label Text="Opis" FontAttributes="Bold" />
+        <Label Text="{Binding Report.Description, TargetNullValue='(brak opisu)'}" />
+
+        <Label Text="Historia statusów i zdjęcie pojawią się w M6." FontSize="12" Margin="0,24,0,0" />
+    </VerticalStackLayout>
+</ContentPage>
