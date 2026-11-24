@@ -74,8 +74,8 @@
       </Border>
 
       <VerticalStackLayout IsVisible="{Binding IsSubmitting}" Spacing="4">
-          <ProgressBar Progress="{Binding UploadProgress}" />
-          <Label Text="{Binding UploadProgressText}" HorizontalOptions="Center" FontSize="12" />
+        <ProgressBar Progress="{Binding UploadProgress}" />
+        <Label Text="{Binding UploadProgressText}" HorizontalOptions="Center" FontSize="12" />
       </VerticalStackLayout>
       <Button Text="Wyślij zgłoszenie" Command="{Binding SubmitCommand}" />
     </VerticalStackLayout>

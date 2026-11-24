@@ -45,16 +45,18 @@ namespace Zaliczenie.Mobile
                     client.Timeout = Timeout.InfiniteTimeSpan;
                 })
                 .AddHttpMessageHandler<UserSessionHandler>()
-                .ConfigureAdditionalHttpMessageHandlers((handlers, _) =>
-                {
-                    for (var i = handlers.Count - 1; i >= 0; i--)
+                .ConfigureAdditionalHttpMessageHandlers(
+                    (handlers, _) =>
                     {
-                        if (handlers[i] is ResilienceHandler)
+                        for (var i = handlers.Count - 1; i >= 0; i--)
                         {
-                            handlers.RemoveAt(i);
+                            if (handlers[i] is ResilienceHandler)
+                            {
+                                handlers.RemoveAt(i);
+                            }
                         }
                     }
-                })
+                )
                 .AddStandardResilienceHandler(options =>
                 {
                     options.AttemptTimeout.Timeout = TimeSpan.FromMinutes(2);

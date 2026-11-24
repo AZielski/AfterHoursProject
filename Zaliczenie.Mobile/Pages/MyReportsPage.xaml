@@ -10,45 +10,49 @@
   Title="Moje zgłoszenia"
 >
   <ContentPage.Behaviors>
-    <!-- Przy każdym wejściu na stronę wykonaj LoadCommand -->
     <toolkit:EventToCommandBehavior EventName="Appearing" Command="{Binding LoadCommand}" />
   </ContentPage.Behaviors>
 
-  <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
-    <CollectionView ItemsSource="{Binding Reports}" Margin="16">
-      <CollectionView.EmptyView>
-        <Label Text="Nie masz jeszcze żadnych zgłoszeń." HorizontalOptions="Center" Margin="0,40" />
-      </CollectionView.EmptyView>
+    <Grid RowDefinitions="Auto,*">
+        <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
+           BackgroundColor="#FEF2F2" TextColor="#B91C1C" Padding="16,8" />
 
-      <CollectionView.ItemTemplate>
-        <DataTemplate x:DataType="m:ReportListItem">
-          <Border Padding="16" Margin="0,0,0,12" StrokeShape="RoundRectangle 12">
-            <Border.GestureRecognizers>
-              <TapGestureRecognizer
-                Command="{Binding Source={RelativeSource AncestorType={x:Type pm:MyReportsPageModel}},
-                                                  Path=OpenCommand, x:DataType=pm:MyReportsPageModel}"
-                CommandParameter="{Binding .}"
-              />
-            </Border.GestureRecognizers>
+        <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadCommand}">
+            <CollectionView ItemsSource="{Binding Reports}" Margin="16">
+                <CollectionView.EmptyView>
+                    <Label Text="Nie masz jeszcze żadnych zgłoszeń." HorizontalOptions="Center" Margin="0,40" />
+                </CollectionView.EmptyView>
 
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
-              <Label Text="{Binding ReportedAtText}" FontAttributes="Bold" />
-              <Label Grid.Row="1" Text="{Binding LocationText}" FontSize="12" />
-              <Border
-                Grid.Column="1"
-                Grid.RowSpan="2"
-                VerticalOptions="Center"
-                BackgroundColor="{Binding StatusColor}"
-                StrokeThickness="0"
-                Padding="10,4"
-                StrokeShape="RoundRectangle 12"
-              >
-                <Label Text="{Binding StatusText}" TextColor="White" FontSize="12" />
-              </Border>
-            </Grid>
-          </Border>
-        </DataTemplate>
-      </CollectionView.ItemTemplate>
-    </CollectionView>
-  </RefreshView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="m:ReportListItem">
+                        <Border Padding="16" Margin="0,0,0,12" StrokeShape="RoundRectangle 12">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                          Command="{Binding Source={RelativeSource AncestorType={x:Type pm:MyReportsPageModel}},
+                                                            Path=OpenCommand, x:DataType=pm:MyReportsPageModel}"
+                          CommandParameter="{Binding .}"
+                        />
+                            </Border.GestureRecognizers>
+
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding ReportedAtText}" FontAttributes="Bold" />
+                                <Label Grid.Row="1" Text="{Binding LocationText}" FontSize="12" />
+                                <Border
+                          Grid.Column="1"
+                          Grid.RowSpan="2"
+                          VerticalOptions="Center"
+                          BackgroundColor="{Binding StatusColor}"
+                          StrokeThickness="0"
+                          Padding="10,4"
+                          StrokeShape="RoundRectangle 12"
+                        >
+                                    <Label Text="{Binding StatusText}" TextColor="White" FontSize="12" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
 </ContentPage>

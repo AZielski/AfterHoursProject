@@ -19,8 +19,12 @@ public partial class NewReportPageModel(
     partial void OnMediaChanged(CapturedMedia? value) => clientReportId = Guid.NewGuid();
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SubmitCommand), nameof(TakePhotoCommand),
-                                nameof(RecordVideoCommand), nameof(RemoveMediaCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(SubmitCommand),
+        nameof(TakePhotoCommand),
+        nameof(RecordVideoCommand),
+        nameof(RemoveMediaCommand)
+    )]
     public partial bool IsSubmitting { get; set; }
 
     [ObservableProperty]
@@ -237,24 +241,32 @@ public partial class NewReportPageModel(
             MediaSha256: media.Sha256,
             MediaDurationSeconds: media.Duration?.TotalSeconds,
             DeviceModel: DeviceInfo.Current.Model,
-            AppVersion: AppInfo.Current.VersionString);
+            AppVersion: AppInfo.Current.VersionString
+        );
 
         IsSubmitting = true;
         UploadProgress = 0;
         try
         {
             var progress = new Progress<double>(p => UploadProgress = p);
-            var result = await reportsApi.SubmitAsync(metadata, media, progress, CancellationToken.None);
+            var result = await reportsApi.SubmitAsync(
+                metadata,
+                media,
+                progress,
+                CancellationToken.None
+            );
 
             mediaCaptureService.Delete(media);
             Media = null;
             Description = null;
 
-            await Shell.Current.DisplayAlertAsync("Zgłoszenie wysłane",
+            await Shell.Current.DisplayAlertAsync(
+                "Zgłoszenie wysłane",
                 result.AlreadyExisted
                     ? $"To zgłoszenie zostało już wcześniej przyjęte (nr {result.Id})."
                     : $"Dziękujemy! Zgłoszenie nr {result.Id} zostało przyjęte.",
-                "OK");
+                "OK"
+            );
 
             await Shell.Current.GoToAsync("//mine");
         }

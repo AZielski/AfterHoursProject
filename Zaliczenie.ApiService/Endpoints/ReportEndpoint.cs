@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
@@ -32,6 +33,19 @@ public static class ReportEndpoint
             .AddEndpointFilter<ActiveUserFilter>()
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxUploadBytes));
+
+        app.MapGet("/reports/mine", GetMineAsync)
+            .RequireAuthorization(AuthPolicies.Resident)
+            .AddEndpointFilter<ActiveUserFilter>();
+
+        app.MapGet("/reports/{id:long}", GetDetailsAsync)
+            .RequireAuthorization(AuthPolicies.Resident)
+            .AddEndpointFilter<ActiveUserFilter>();
+
+        // Zdjęcie/nagranie: właściciel ALBO służby — sprawdzane w kodzie, nie w polityce
+        app.MapGet("/reports/{id:long}/media/{mediaId:long}", GetMediaAsync)
+            .RequireAuthorization()
+            .AddEndpointFilter<ActiveUserFilter>();
 
         return app;
     }
@@ -238,13 +252,112 @@ public static class ReportEndpoint
         return errors;
     }
 
-    private static IResult Rejected(
+    private static ProblemHttpResult Rejected(
         string detail,
         int statusCode = StatusCodes.Status400BadRequest
-    ) =>
-        TypedResults.Problem(
+    )
+    {
+        return TypedResults.Problem(
             title: "Nie przyjęto zgłoszenia",
             detail: detail,
             statusCode: statusCode
         );
+    }
+
+    private static async Task<IResult> GetMineAsync(
+        CurrentUserService currentUser,
+        AppDbContext db,
+        CancellationToken cancellationToken
+    )
+    {
+        var me = await currentUser.GetOrCreateAsync(cancellationToken);
+
+        var reports = await db
+            .Reports.Where(r => r.ReporterId == me.Id)
+            .OrderByDescending(r => r.ReportedAt)
+            .Take(100)
+            .Select(r => new ReportSummaryDto(
+                r.Id,
+                r.ReportedAt,
+                r.Status.ToString(),
+                r.Latitude,
+                r.Longitude,
+                r.Description
+            ))
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok(reports);
+    }
+
+    private static async Task<IResult> GetDetailsAsync(
+        long id,
+        CurrentUserService currentUser,
+        AppDbContext db,
+        CancellationToken cancellationToken
+    )
+    {
+        var me = await currentUser.GetOrCreateAsync(cancellationToken);
+
+        var report = await db
+            .Reports.Where(r => r.Id == id && r.ReporterId == me.Id)
+            .Select(r => new ReportDetailsDto(
+                r.Id,
+                r.ReportedAt,
+                r.ReceivedAt,
+                r.Status.ToString(),
+                r.Latitude,
+                r.Longitude,
+                (double?)r.GpsAccuracyM,
+                r.Description,
+                r.StatusHistory.OrderByDescending(h => h.ChangedAt)
+                    .Select(h => new StatusHistoryEntryDto(
+                        h.NewStatus.ToString(),
+                        h.ChangedAt,
+                        h.Comment
+                    ))
+                    .ToList(),
+                r.MediaFiles.OrderBy(m => m.Id)
+                    .Select(m => new MediaInfoDto(
+                        m.Id,
+                        m.MediaType.ToString(),
+                        m.MimeType,
+                        m.SizeBytes,
+                        (double?)m.DurationS
+                    ))
+                    .ToList()
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return report is null ? Results.NotFound() : Results.Ok(report);
+    }
+
+    private static async Task<IResult> GetMediaAsync(
+        long id,
+        long mediaId,
+        CurrentUserService currentUser,
+        AppDbContext db,
+        IMediaStorage storage,
+        CancellationToken cancellationToken
+    )
+    {
+        var me = await currentUser.GetOrCreateAsync(cancellationToken);
+
+        var isStaff =
+            currentUser.IsInRole(AuthRoles.Operator)
+            || currentUser.IsInRole(AuthRoles.Officer)
+            || currentUser.IsInRole(AuthRoles.Admin);
+
+        var media = await db
+            .MediaFiles.Where(m =>
+                m.Id == mediaId && m.ReportId == id && (isStaff || m.Report!.ReporterId == me.Id)
+            )
+            .Select(m => new { m.StorageUri, m.MimeType })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (media is null)
+            return Results.NotFound();
+
+        var stream = await storage.OpenReadAsync(media.StorageUri, cancellationToken);
+        return TypedResults.Stream(stream, media.MimeType, enableRangeProcessing: true);
+    }
 }

@@ -27,4 +27,9 @@ public static class ReportStatusExtensions
             ReportStatus.Closed => Color.FromArgb("#16A34A"),
             _ => Colors.Gray,
         };
+
+    public static ReportStatus Parse(string? value)
+    {
+        return Enum.TryParse<ReportStatus>(value, ignoreCase: true, out var status) ? status : ReportStatus.New;
+    }
 }

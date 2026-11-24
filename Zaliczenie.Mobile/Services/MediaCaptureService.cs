@@ -102,9 +102,10 @@ public class MediaCaptureService(IMediaPicker mediaPicker, ILogger<MediaCaptureS
 #if ANDROID
     private async Task<FileResult?> RecoverPendingCaptureAsync(MediaKind kind)
     {
-        var wanted = kind == MediaKind.Photo
-            ? RecoveredMediaPickerResultKind.CapturePhoto
-            : RecoveredMediaPickerResultKind.CaptureVideo;
+        var wanted =
+            kind == MediaKind.Photo
+                ? RecoveredMediaPickerResultKind.CapturePhoto
+                : RecoveredMediaPickerResultKind.CaptureVideo;
 
         FileResult? recovered = null;
 
@@ -113,7 +114,10 @@ public class MediaCaptureService(IMediaPicker mediaPicker, ILogger<MediaCaptureS
             if (recovered is null && item.Kind == wanted && item.Files.Count > 0)
             {
                 recovered = item.Files[0];
-                logger.LogInformation("Aparat: odzyskano wynik po restarcie aplikacji ({Kind})", kind);
+                logger.LogInformation(
+                    "Aparat: odzyskano wynik po restarcie aplikacji ({Kind})",
+                    kind
+                );
             }
 
             await MediaPicker.ClearRecoveredMediaPickerResultAsync(item.Id);

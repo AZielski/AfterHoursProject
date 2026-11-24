@@ -1,32 +1,56 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage
-  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-  xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
-  x:Class="Zaliczenie.Mobile.Pages.ReportDetailPage"
-  x:DataType="pm:ReportDetailPageModel"
-  Title="Szczegóły zgłoszenia"
->
-  <VerticalStackLayout Padding="20" Spacing="12">
-    <Border
-      BackgroundColor="{Binding Report.StatusColor}"
-      StrokeThickness="0"
-      Padding="12,6"
-      StrokeShape="RoundRectangle 12"
-      HorizontalOptions="Start"
-    >
-      <Label Text="{Binding Report.StatusText}" TextColor="White" FontAttributes="Bold" />
-    </Border>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+             xmlns:m="clr-namespace:Zaliczenie.Mobile.Models"
+             x:Class="Zaliczenie.Mobile.Pages.ReportDetailPage"
+             x:DataType="pm:ReportDetailPageModel"
+             Title="Szczegóły zgłoszenia">
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="12">
 
-    <Label Text="Data zgłoszenia" FontAttributes="Bold" />
-    <Label Text="{Binding Report.ReportedAtText}" />
+            <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" />
+            <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" TextColor="#B91C1C" />
 
-    <Label Text="Lokalizacja" FontAttributes="Bold" />
-    <Label Text="{Binding Report.LocationText}" />
+            <Image Source="{Binding Photo}" IsVisible="{Binding HasPhoto}"
+                   HeightRequest="240" Aspect="AspectFill" />
+            <Button Text="{Binding VideoText}" IsVisible="{Binding HasVideo}"
+                    Command="{Binding OpenVideoCommand}" />
 
-    <Label Text="Opis" FontAttributes="Bold" />
-    <Label Text="{Binding Report.Description, TargetNullValue='(brak opisu)'}" />
+            <Border BackgroundColor="{Binding Report.StatusColor}" StrokeThickness="0"
+                    Padding="12,6" StrokeShape="RoundRectangle 12" HorizontalOptions="Start">
+                <Label Text="{Binding Report.StatusText}" TextColor="White" FontAttributes="Bold" />
+            </Border>
 
-    <Label Text="Historia statusów i zdjęcie pojawią się w M6." FontSize="12" Margin="0,24,0,0" />
-  </VerticalStackLayout>
+            <Label Text="Data zgłoszenia (zrobienia zdjęcia)" FontAttributes="Bold" />
+            <Label Text="{Binding Report.ReportedAtText}" />
+
+            <Label Text="Przyjęte przez serwer" FontAttributes="Bold" />
+            <Label Text="{Binding ReceivedAtText}" />
+
+            <Label Text="Lokalizacja" FontAttributes="Bold" />
+            <Label Text="{Binding Report.LocationText}" />
+            <Label Text="{Binding AccuracyText}" FontSize="12" />
+
+            <Label Text="Opis" FontAttributes="Bold" />
+            <Label Text="{Binding Report.Description, TargetNullValue='(brak opisu)'}" />
+
+            <Label Text="Historia statusów" FontAttributes="Bold" Margin="0,12,0,0" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding History}" Spacing="12">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="m:StatusHistoryItem">
+                        <Grid ColumnDefinitions="14,*" ColumnSpacing="12">
+                            <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="6"
+                                     Color="{Binding StatusColor}" VerticalOptions="Start" Margin="0,4,0,0" />
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="{Binding StatusText}" FontAttributes="Bold" />
+                                <Label Text="{Binding ChangedAtText}" FontSize="12" />
+                                <Label Text="{Binding Comment}" IsVisible="{Binding HasComment}" FontSize="12" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

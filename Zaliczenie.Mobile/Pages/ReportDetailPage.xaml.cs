@@ -2,7 +2,7 @@
 
 public partial class ReportDetailPage : ContentPage
 {
-    public ReportDetailPage(ReportDetailPage model)
+    public ReportDetailPage(ReportDetailPageModel model)
     {
         InitializeComponent();
         BindingContext = model;

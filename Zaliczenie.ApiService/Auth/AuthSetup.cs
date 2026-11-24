@@ -46,7 +46,9 @@ public static class AuthSetup
         if (builder.Environment.IsDevelopment())
         {
             auth.AddScheme<AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(
-                DevHeaderAuthenticationHandler.SchemeName, null);
+                DevHeaderAuthenticationHandler.SchemeName,
+                null
+            );
         }
 
         builder
