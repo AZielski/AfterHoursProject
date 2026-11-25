@@ -268,7 +268,7 @@ public partial class NewReportPageModel(
                 "OK"
             );
 
-            await Shell.Current.GoToAsync("//mine");
+            await Shell.Current.GoToAsync("//main/mine");
         }
         catch (ReportSubmitException ex)
         {

@@ -1,12 +1,15 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Enums;
+using Zaliczenie.ApiService.Hubs;
+using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Storage.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -63,7 +66,8 @@ public static class ReportEndpoint
         AppDbContext db,
         IMediaStorage storage,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        IHubContext<ReportsHub, IReportsHubClient> hub
     )
     {
         var logger = loggerFactory.CreateLogger("Reports");
@@ -211,6 +215,21 @@ public static class ReportEndpoint
             stored.SizeBytes,
             me.Id
         );
+
+        try
+        {
+            var panelDto = (
+                await LoadPanelReportsAsync(
+                    db.Reports.Where(r => r.Id == report.Id),
+                    CancellationToken.None
+                )
+            ).Single();
+            await hub.Clients.All.ReportCreated(panelDto);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Nie udało się powiadomić panelu o zgłoszeniu {Id}", report.Id);
+        }
 
         return TypedResults.Created(
             $"/reports/{report.Id}",
@@ -360,6 +379,22 @@ public static class ReportEndpoint
         }
 
         var stream = await storage.OpenReadAsync(media.StorageUri, cancellationToken);
+
+        if (isStaff)
+        {
+            db.AuditLog.Add(
+                new AuditLog
+                {
+                    UserId = me.Id,
+                    Action = "view_media",
+                    EntityType = "media_file",
+                    EntityId = mediaId.ToString(),
+                    Details = JsonSerializer.Serialize(new { reportId = id }),
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         return TypedResults.Stream(stream, media.MimeType, enableRangeProcessing: true);
     }
 
@@ -369,40 +404,11 @@ public static class ReportEndpoint
         CancellationToken cancellationToken
     )
     {
-        var rows = await db
+        var query = db
             .Reports.OrderByDescending(r => r.ReceivedAt)
-            .Take(Math.Clamp(take ?? 100, 1, 500))
-            .Select(r => new
-            {
-                r.Id,
-                r.ReportedAt,
-                r.ReceivedAt,
-                r.Status,
-                r.Latitude,
-                r.Longitude,
-                r.GpsAccuracyM,
-                r.Description,
-                ReporterName = r.Reporter.DisplayName,
-                MediaCount = r.MediaFiles.Count,
-            })
-            .ToListAsync(cancellationToken);
+            .Take(Math.Clamp(take ?? 100, 1, 500));
 
-        var result = rows.Select(r => new PanelReportDto(
-                r.Id,
-                r.ReportedAt,
-                r.ReceivedAt,
-                r.Status.ToString(),
-                r.Latitude,
-                r.Longitude,
-                r.GpsAccuracyM,
-                r.Description,
-                r.ReporterName,
-                r.MediaCount,
-                ReportStatusTransitions.AllowedFrom(r.Status).Select(s => s.ToString()).ToList()
-            ))
-            .ToList();
-
-        return TypedResults.Ok(result);
+        return TypedResults.Ok(await LoadPanelReportsAsync(query, cancellationToken));
     }
 
     private static async Task<IResult> ChangeStatusAsync(
@@ -411,7 +417,8 @@ public static class ReportEndpoint
         CurrentUserService currentUser,
         AppDbContext db,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        IHubContext<ReportsHub, IReportsHubClient> hub
     )
     {
         if (
@@ -483,6 +490,28 @@ public static class ReportEndpoint
 
         await db.SaveChangesAsync(cancellationToken);
 
+        try
+        {
+            await hub.Clients.All.ReportStatusChanged(
+                new ReportStatusChangedEvent(
+                    report.Id,
+                    newStatus.ToString(),
+                    ReportStatusTransitions
+                        .AllowedFrom(newStatus)
+                        .Select(s => s.ToString())
+                        .ToList(),
+                    me.DisplayName,
+                    comment
+                )
+            );
+        }
+        catch (Exception ex)
+        {
+            loggerFactory
+                .CreateLogger("Reports")
+                .LogWarning(ex, "Nie udało się powiadomić panelu o zmianie {Id}", report.Id);
+        }
+
         loggerFactory
             .CreateLogger("Reports")
             .LogInformation(
@@ -494,5 +523,60 @@ public static class ReportEndpoint
             );
 
         return TypedResults.NoContent();
+    }
+
+    private static async Task<List<PanelReportDto>> LoadPanelReportsAsync(
+        IQueryable<Report> query,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await query
+            .Select(r => new
+            {
+                r.Id,
+                r.ReportedAt,
+                r.ReceivedAt,
+                r.Status,
+                r.Latitude,
+                r.Longitude,
+                r.GpsAccuracyM,
+                r.Description,
+                ReporterName = r.Reporter.DisplayName,
+                Media = r
+                    .MediaFiles.OrderBy(m => m.Id)
+                    .Select(m => new
+                    {
+                        m.Id,
+                        m.MediaType,
+                        m.MimeType,
+                        m.SizeBytes,
+                        m.DurationS,
+                    })
+                    .ToList(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(r => new PanelReportDto(
+                r.Id,
+                r.ReportedAt,
+                r.ReceivedAt,
+                r.Status.ToString(),
+                r.Latitude,
+                r.Longitude,
+                r.GpsAccuracyM,
+                r.Description,
+                r.ReporterName,
+                r.Media.Count,
+                ReportStatusTransitions.AllowedFrom(r.Status).Select(s => s.ToString()).ToList(),
+                r.Media.Select(m => new MediaInfoDto(
+                        m.Id,
+                        m.MediaType.ToString(),
+                        m.MimeType,
+                        m.SizeBytes,
+                        m.DurationS
+                    ))
+                    .ToList()
+            ))
+            .ToList();
     }
 }

@@ -1,17 +1,14 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿namespace Zaliczenie.Mobile;
 
-namespace Zaliczenie.Mobile
+public partial class App : Application
 {
-    public partial class App : Application
-    {
-        public App()
-        {
-            InitializeComponent();
-        }
+    private readonly AppShell shell;
 
-        protected override Window CreateWindow(IActivationState? activationState)
-        {
-            return new Window(new AppShell());
-        }
+    public App(AppShell shell)
+    {
+        InitializeComponent();
+        this.shell = shell;
     }
+
+    protected override Window CreateWindow(IActivationState? activationState) => new(shell);
 }

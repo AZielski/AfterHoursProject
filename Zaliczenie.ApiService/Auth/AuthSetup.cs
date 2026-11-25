@@ -35,6 +35,11 @@ public static class AuthSetup
                 options =>
                 {
                     options.Audience = "zaliczenie-api";
+                    options.TokenValidationParameters.ValidIssuers =
+                        builder
+                            .Configuration.GetSection("Keycloak:AdditionalIssuers")
+                            .Get<string[]>()
+                        ?? [];
                     options.MapInboundClaims = false;
                     options.TokenValidationParameters.NameClaimType = "name";
                     options.TokenValidationParameters.RoleClaimType = "roles";

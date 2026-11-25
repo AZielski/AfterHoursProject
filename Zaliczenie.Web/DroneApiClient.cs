@@ -69,4 +69,18 @@ public class DroneApiClient(HttpClient httpClient)
             (int)response.StatusCode
         );
     }
+
+    public async Task<(byte[] Content, string ContentType)> GetMediaAsync(
+        long reportId,
+        long mediaId,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.GetAsync($"/reports/{reportId}/media/{mediaId}", ct);
+        await EnsureSuccessAsync(response, ct);
+        return (
+            await response.Content.ReadAsByteArrayAsync(ct),
+            response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream"
+        );
+    }
 }

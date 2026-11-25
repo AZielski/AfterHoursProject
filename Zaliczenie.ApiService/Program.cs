@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Endpoints;
+using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Storage;
 using Zaliczenie.ApiService.Storage.Interfaces;
+using Zaliczenie.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,7 @@ builder.AddNpgsqlDbContext<AppDbContext>(
 builder.Services.AddProblemDetails();
 
 builder.Services.AddOpenApi();
+builder.Services.AddSignalR();
 
 builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
 builder.AddDroneAuth();
@@ -57,5 +60,6 @@ app.MapGet(
 );
 
 app.MapDefaultEndpoints();
+app.MapHub<ReportsHub>(ReportsHubContract.Path);
 
 app.Run();

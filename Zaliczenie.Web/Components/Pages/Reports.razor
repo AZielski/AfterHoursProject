@@ -1,115 +1,192 @@
 @page "/zgloszenia"
+@implements IAsyncDisposable
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.SignalR.Client
 @using Zaliczenie.Contracts
 @using Zaliczenie.Web.Exceptions
 @using Zaliczenie.Web.Others
 @inject DroneApiClient Api
+@inject IJSRuntime JS
+@inject IConfiguration Configuration
+@inject IHttpContextAccessor HttpContextAccessor
 
 <PageTitle>Zgłoszenia</PageTitle>
 
-<h1>Zgłoszenia mieszkańców</h1>
+<div class="d-flex align-items-center gap-3 mb-3">
+    <h1 class="h3 mb-0">Zgłoszenia mieszkańców</h1>
+    <span class="badge @(live ? "bg-success" : "bg-secondary")">@(live ? "● na żywo" : "○ bez aktualizacji")</span>
+    <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="LoadAsync" disabled="@loading">Odśwież</button>
+</div>
 
-<button class="btn btn-outline-primary mb-3" @onclick="LoadAsync" disabled="@loading">
-    @(loading ? "Ładowanie…" : "Odśwież")
-</button>
-
+@if (notice is not null)
+{
+    <div class="alert alert-info py-2 d-flex">
+        <span>@notice</span>
+        <button class="btn-close ms-auto" @onclick="() => notice = null"></button>
+    </div>
+}
 @if (error is not null)
 {
     <div class="alert alert-danger">@error</div>
 }
 
-@if (reports is null)
-{
-    <p>Ładowanie…</p>
-}
-else if (reports.Count == 0)
-{
-    <p>Brak zgłoszeń.</p>
-}
-else
-{
-    <table class="table table-sm align-middle">
-        <thead>
-            <tr>
-                <th>Nr</th>
-                <th>Zgłoszono</th>
-                <th>Status</th>
-                <th>Lokalizacja</th>
-                <th>Opis</th>
-                <th>Zgłaszający</th>
-                <th style="min-width:280px">Decyzja</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var r in reports)
-            {
-                <tr>
-                    <td>@r.Id</td>
-                    <td>@r.ReportedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
-                    <td>
-                        <span class="badge" style="background:@StatusDisplay.Color(r.Status)">
-                            @StatusDisplay.Name(r.Status)
-                        </span>
-                    </td>
-                    <td><small>@r.Latitude.ToString("F5"), @r.Longitude.ToString("F5")</small></td>
-                    <td><small>@r.Description</small></td>
-                    <td><small>@r.ReporterName</small></td>
-                    <td>
-                        @if (editing?.Id == r.Id)
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div id="@MapId" style="height: 70vh; border-radius: 8px;"></div>
+    </div>
+
+    <div class="col-lg-5" style="max-height: 70vh; overflow-y: auto;">
+
+        @if (selected is not null)
+        {
+            <div class="card mb-3 border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h5 class="card-title">Zgłoszenie nr @selected.Id</h5>
+                        <button class="btn-close" @onclick="() => selected = null"></button>
+                    </div>
+
+                    <span class="badge mb-2" style="background:@StatusDisplay.Color(selected.Status)">
+                        @StatusDisplay.Name(selected.Status)
+                    </span>
+                    <div class="small text-muted mb-2">
+                        @selected.ReportedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+                        · @selected.ReporterName
+                        · ±@(selected.GpsAccuracyMeters?.ToString("F0") ?? "?") m
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(selected.Description))
+                    {
+                        <p>@selected.Description</p> @* Razor koduje znaki < > — bezpieczne *@
+                    }
+
+                    @foreach (var media in selected.Media)
+                    {
+                        var url = $"panel-media/{selected.Id}/{media.Id}";
+                        if (media.MediaType == "Photo")
                         {
-                            <div class="small mb-1">
-                                @StatusDisplay.Name(r.Status) → <strong>@StatusDisplay.Name(targetStatus!)</strong>
-                            </div>
-                            <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie decyzji"
-                                      @bind="comment"></textarea>
-                            @if (formError is not null)
-                            {
-                                <div class="text-danger small mb-1">@formError</div>
-                            }
-                            <button class="btn btn-sm btn-primary me-1" @onclick="ConfirmAsync"
-                                    disabled="@saving">Zatwierdź</button>
-                            <button class="btn btn-sm btn-link" @onclick="Cancel">Anuluj</button>
-                        }
-                        else if (r.AllowedNextStatuses.Count == 0)
-                        {
-                            <small class="text-muted">Sprawa zamknięta</small>
+                            <a href="@url" target="_blank">
+                                <img src="@url" class="img-fluid rounded mb-2" alt="Zdjęcie zgłoszenia" />
+                            </a>
                         }
                         else
                         {
-                            @foreach (var next in r.AllowedNextStatuses)
+                            <video src="@url" controls preload="metadata" class="w-100 rounded mb-2"></video>
+                        }
+                    }
+
+                    <hr />
+                    @if (targetStatus is null)
+                    {
+                        @if (selected.AllowedNextStatuses.Count == 0)
+                        {
+                            <small class="text-muted">Sprawa zamknięta.</small>
+                        }
+                        else
+                        {
+                            <div class="small mb-1">Decyzja:</div>
+                            @foreach (var next in selected.AllowedNextStatuses)
                             {
-                                <button class="btn btn-sm btn-outline-secondary me-1 mb-1" @onclick="() => StartChange(r, next)">
+                                <button class="btn btn-sm btn-outline-secondary me-1 mb-1" @onclick="() => StartChange(next)">
                                     @StatusDisplay.Name(next)
                                 </button>
                             }
                         }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+                    }
+                    else
+                    {
+                        <div class="small mb-1">
+                            @StatusDisplay.Name(selected.Status) → <strong>@StatusDisplay.Name(targetStatus)</strong>
+                        </div>
+                        <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie decyzji"
+                                  @bind="comment"></textarea>
+                        @if (formError is not null)
+                        {
+                            <div class="text-danger small mb-1">@formError</div>
+                        }
+                        <button class="btn btn-sm btn-primary me-1" @onclick="ConfirmAsync"
+                                disabled="@saving">Zatwierdź</button>
+                        <button class="btn btn-sm btn-link" @onclick="() => targetStatus = null">Anuluj</button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (reports is null)
+        {
+            <p>Ładowanie…</p>
+        }
+        else if (reports.Count == 0)
+        {
+            <p>Brak zgłoszeń.</p>
+        }
+        else
+        {
+            <div class="list-group">
+                @foreach (var r in reports)
+                {
+                    <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                            @onclick="() => SelectAsync(r)">
+                        <div class="d-flex justify-content-between">
+                            <strong>Nr @r.Id</strong>
+                            <span class="badge"
+                                  style="background:@StatusDisplay.Color(r.Status)">@StatusDisplay.Name(r.Status)</span>
+                        </div>
+                        <small>@r.ReportedAtUtc.ToLocalTime().ToString("dd.MM HH:mm") · @r.ReporterName</small>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</div>
 
 @code {
+    private const string MapId = "reports-map";
+
     private List<PanelReportDto>? reports;
-    private string? error;
-    private bool loading;
+    private PanelReportDto? selected;
+    private string? targetStatus, comment, formError, error, notice;
+    private bool loading, saving, live, mapReady;
 
-    private PanelReportDto? editing;
-    private string? targetStatus;
-    private string? comment;
-    private string? formError;
-    private bool saving;
+    private HubConnection? hub;
+    private IJSObjectReference? mapModule;
+    private DotNetObjectReference<Reports>? selfRef;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    // OnAfterRenderAsync(firstRender) uruchamia się dopiero w trybie interaktywnym —
+    // dopiero wtedy jest przeglądarka, w której można stworzyć mapę.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        selfRef = DotNetObjectReference.Create(this);
+        mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
+        await mapModule.InvokeVoidAsync("initMap", MapId, 52.2297, 21.0122, 12);
+        mapReady = true;
+
+        await LoadAsync();
+        await ConnectHubAsync();
+        StateHasChanged();
+    }
 
     private async Task LoadAsync()
     {
         loading = true;
         error = null;
-        
         try
         {
             reports = (await Api.GetPanelReportsAsync()).ToList();
+
+            if (mapReady)
+            {
+                foreach (var report in reports)
+                    await UpsertMarkerAsync(report);
+                await mapModule!.InvokeVoidAsync("fitToMarkers", MapId);
+            }
+
+            if (selected is not null)
+                selected = reports.FirstOrDefault(r => r.Id == selected.Id);
         }
         catch (ApiException ex)
         {
@@ -121,37 +198,175 @@ else
         }
     }
 
-    private void StartChange(PanelReportDto report, string next)
+    private async Task SelectAsync(PanelReportDto report)
     {
-        editing = report;
+        Select(report);
+        await mapModule!.InvokeVoidAsync("highlightMarker", MapId, report.Id);
+    }
+
+    private void Select(PanelReportDto report)
+    {
+        selected = report;
+        targetStatus = null;
+        comment = null;
+        formError = null;
+    }
+
+    [JSInvokable]
+    public Task OnMarkerClicked(long id)
+    {
+        var report = reports?.FirstOrDefault(r => r.Id == id);
+        if (report is not null)
+        {
+            Select(report);
+            StateHasChanged();
+        }
+        return Task.CompletedTask;
+    }
+
+    private void StartChange(string next)
+    {
         targetStatus = next;
         comment = null;
         formError = null;
     }
 
-    private void Cancel() => editing = null;
-
     private async Task ConfirmAsync()
     {
         saving = true;
         formError = null;
-
         try
         {
-            await Api.ChangeStatusAsync(editing!.Id,
-                new ChangeReportStatusRequest(editing.Status, targetStatus!, comment));
-            editing = null;
-            await LoadAsync();
+            await Api.ChangeStatusAsync(selected!.Id,
+                new ChangeReportStatusRequest(selected.Status, targetStatus!, comment));
+            targetStatus = null;
+
+            if (!live)
+            {
+                await LoadAsync();
+            }
         }
         catch (ApiException ex)
         {
             formError = ex.Message;
             if (ex.StatusCode == 409)
-                await LoadAsync(); // konflikt — pokaż aktualny stan
+            {
+                await LoadAsync();
+            }
         }
         finally
         {
             saving = false;
         }
+    }
+
+    private async Task ConnectHubAsync()
+    {
+        var apiUrl = Configuration["services:apiservice:https:0"] ?? Configuration["services:apiservice:http:0"];
+        if (apiUrl is null)
+        {
+            error = "Brak adresu API w konfiguracji — aktualizacje na żywo wyłączone.";
+            return;
+        }
+
+        var httpContext = HttpContextAccessor.HttpContext;
+        var accessToken = httpContext is null ? null : await httpContext.GetTokenAsync("access_token");
+
+        hub = new HubConnectionBuilder()
+            .WithUrl($"{apiUrl}{ReportsHubContract.Path}",
+                     options => options.AccessTokenProvider = () => Task.FromResult(accessToken))
+            .WithAutomaticReconnect()
+            .Build();
+
+        hub.On<PanelReportDto>(ReportsHubContract.ReportCreated, report => InvokeAsync(async () =>
+        {
+            reports ??= [];
+            reports.RemoveAll(r => r.Id == report.Id);
+            reports.Insert(0, report);
+            await UpsertMarkerAsync(report);
+            notice = $"Nowe zgłoszenie nr {report.Id} od: {report.ReporterName}.";
+            StateHasChanged();
+        }));
+
+        hub.On<ReportStatusChangedEvent>(ReportsHubContract.ReportStatusChanged, change => InvokeAsync(async () =>
+        {
+            var index = reports?.FindIndex(r => r.Id == change.Id) ?? -1;
+            if (index < 0)
+            {
+                return;
+            }
+
+            var updated = reports![index] with
+            {
+                Status = change.Status,
+                AllowedNextStatuses = change.AllowedNextStatuses,
+            };
+            reports[index] = updated;
+            await UpsertMarkerAsync(updated);
+
+            if (selected?.Id == change.Id)
+            {
+                if (targetStatus is not null && !saving)
+                {
+                    notice = $"{change.ChangedBy} zmienił(a) status zgłoszenia nr {change.Id} na „{StatusDisplay.Name(change.Status)}”.";
+                }
+                selected = updated;
+
+                if (!saving)
+                {
+                    targetStatus = null;
+                }
+            }
+
+            StateHasChanged();
+        }));
+
+        hub.Reconnecting += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+        hub.Reconnected += _ => InvokeAsync(async () => { live = true; await LoadAsync(); StateHasChanged(); });
+        hub.Closed += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+
+        try
+        {
+            await hub.StartAsync();
+            live = true;
+        }
+        catch (Exception ex)
+        {
+            error = $"Nie udało się włączyć aktualizacji na żywo: {ex.Message}";
+        }
+    }
+
+    private Task UpsertMarkerAsync(PanelReportDto report) =>
+        mapModule!.InvokeVoidAsync("upsertReportMarker", MapId, new
+        {
+            id = report.Id,
+            lat = report.Latitude,
+            lng = report.Longitude,
+            color = StatusDisplay.Color(report.Status),
+            popup = $"Nr {report.Id} · {StatusDisplay.Name(report.Status)}\n" +
+                    $"{report.ReportedAtUtc.ToLocalTime():dd.MM HH:mm}\n{report.Description}",
+        }, selfRef).AsTask();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+
+        if (mapModule is not null)
+        {
+            try
+            {
+                await mapModule.InvokeVoidAsync("disposeMap", MapId);
+                await mapModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                
+            }
+        }
+
+        selfRef?.Dispose();
     }
 }

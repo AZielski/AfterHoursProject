@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using Syncfusion.Maui.Toolkit.Hosting;
+using Zaliczenie.Mobile.Services.Auth;
 using Zaliczenie.Mobile.Services.Handlers;
 using Zaliczenie.Mobile.Services.Interfaces;
 
@@ -73,7 +74,16 @@ namespace Zaliczenie.Mobile
             builder.Services.AddSingleton<ILocationService, LocationService>();
             builder.Services.AddSingleton(MediaPicker.Default);
             builder.Services.AddSingleton<IMediaCaptureService, MediaCaptureService>();
-            builder.Services.AddSingleton<IUserSession, DevUserSession>();
+            builder.Services.AddSingleton<OidcAuthService>();
+            builder.Services.AddSingleton<IUserSession>(sp =>
+                sp.GetRequiredService<OidcAuthService>()
+            );
+
+            builder.Services.AddSingleton<AppShell>();
+            builder.Services.AddSingleton<LoginPageModel>();
+            builder.Services.AddSingleton<LoginPage>();
+            builder.Services.AddSingleton<AccountPageModel>();
+            builder.Services.AddSingleton<AccountPage>();
 
             builder.Services.AddTransient<UserSessionHandler>();
             builder.Services.AddTransient<DiagnosticsPage>();

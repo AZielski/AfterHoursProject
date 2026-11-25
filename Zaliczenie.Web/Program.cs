@@ -103,5 +103,6 @@ app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.MapAuthEndpoints();
 app.MapDefaultEndpoints();
+app.MapPanelMediaEndpoints();
 
 app.Run();

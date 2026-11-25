@@ -33,63 +33,6 @@ public static class AuthDemoEndpoints
             .RequireAuthorization()
             .AddEndpointFilter<ActiveUserFilter>();
 
-        var resident = app.MapGroup("/reports")
-            .RequireAuthorization(AuthPolicies.Resident)
-            .AddEndpointFilter<ActiveUserFilter>();
-
-        resident.MapGet(
-            "/mine",
-            async (CurrentUserService currentUser, AppDbContext db) =>
-            {
-                var me = await currentUser.GetOrCreateAsync();
-                var reports = await db
-                    .Reports.Where(r => r.ReporterId == me.Id)
-                    .OrderByDescending(r => r.ReportedAt)
-                    .Select(r => new
-                    {
-                        r.Id,
-                        r.ReportedAt,
-                        Status = r.Status.ToString(),
-                        r.Latitude,
-                        r.Longitude,
-                    })
-                    .ToListAsync();
-                return TypedResults.Ok(reports);
-            }
-        );
-
-        resident.MapGet(
-            "/{id:long}",
-            async (long id, CurrentUserService currentUser, AppDbContext db) =>
-            {
-                var me = await currentUser.GetOrCreateAsync();
-
-                var report = await db
-                    .Reports.Where(r => r.Id == id && r.ReporterId == me.Id)
-                    .Select(r => new
-                    {
-                        r.Id,
-                        r.ReportedAt,
-                        r.ReceivedAt,
-                        Status = r.Status.ToString(),
-                        r.Latitude,
-                        r.Longitude,
-                        r.Description,
-                        History = r
-                            .StatusHistory.OrderBy(h => h.ChangedAt)
-                            .Select(h => new
-                            {
-                                NewStatus = h.NewStatus.ToString(),
-                                h.ChangedAt,
-                                h.Comment,
-                            }),
-                    })
-                    .SingleOrDefaultAsync();
-
-                return report is null ? Results.NotFound() : Results.Ok(report);
-            }
-        );
-
         app.MapPost(
                 "/admin/users/{id:guid}/deactivate",
                 async (Guid id, AppDbContext db) =>

@@ -11,5 +11,6 @@ public sealed record PanelReportDto(
     string? Description,
     string? ReporterName,
     int MediaCount,
-    IReadOnlyList<string> AllowedNextStatuses
+    IReadOnlyList<string> AllowedNextStatuses,
+    IReadOnlyList<MediaInfoDto> Media
 );

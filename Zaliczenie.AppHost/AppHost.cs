@@ -4,7 +4,13 @@ var postgres = builder.AddPostgres("postgres").WithDataVolume().WithPgAdmin();
 
 var db = postgres.AddDatabase("zaliczeniedb");
 
-var keycloak = builder.AddKeycloak("keycloak", 8080).WithDataVolume().WithRealmImport("./Realms");
+#pragma warning disable ASPIRECERTIFICATES001
+var keycloak = builder
+    .AddKeycloak("keycloak", 8080)
+    .WithoutHttpsCertificate()
+    .WithDataVolume()
+    .WithRealmImport("./Realms");
+#pragma warning restore ASPIRECERTIFICATES001
 
 var apiService = builder
     .AddDotnetProject("apiservice", "../Zaliczenie.ApiService/Zaliczenie.ApiService.csproj")
