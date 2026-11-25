@@ -83,4 +83,62 @@ public class DroneApiClient(HttpClient httpClient)
             response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream"
         );
     }
+
+    public async Task<IReadOnlyList<ClassificationDto>> GetClassificationsAsync(
+        long reportId,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.GetAsync(
+            $"/panel/reports/{reportId}/classifications",
+            ct
+        );
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(ct) ?? [];
+    }
+
+    public async Task ClassifyAsync(
+        long reportId,
+        ClassifyReportRequest request,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            $"/panel/reports/{reportId}/classifications",
+            request,
+            ct
+        );
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task<IReadOnlyList<AlertDto>> GetOpenAlertsAsync(CancellationToken ct = default)
+    {
+        using var response = await httpClient.GetAsync("/panel/alerts?openOnly=true", ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<List<AlertDto>>(ct) ?? [];
+    }
+
+    public async Task AcknowledgeAlertAsync(long alertId, CancellationToken ct = default)
+    {
+        using var response = await httpClient.PostAsync(
+            $"/panel/alerts/{alertId}/acknowledge",
+            null,
+            ct
+        );
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task ResolveAlertAsync(
+        long alertId,
+        bool falseAlarm,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            $"/panel/alerts/{alertId}/resolve",
+            new ResolveAlertRequest(falseAlarm),
+            ct
+        );
+        await EnsureSuccessAsync(response, ct);
+    }
 }

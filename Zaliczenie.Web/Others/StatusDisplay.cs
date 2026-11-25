@@ -25,4 +25,15 @@ public static class StatusDisplay
             "Closed" => "#16A34A",
             _ => "#9CA3AF",
         };
+
+    public static string ThreatColor(int? level) =>
+        level switch
+        {
+            0 => "#16A34A",
+            1 => "#CA8A04",
+            2 => "#EA580C",
+            3 => "#DC2626",
+            4 => "#7F1D1D",
+            _ => "#9CA3AF",
+        };
 }

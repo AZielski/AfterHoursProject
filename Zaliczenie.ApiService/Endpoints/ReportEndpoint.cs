@@ -11,6 +11,7 @@ using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Storage.Interfaces;
+using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Endpoints;
@@ -66,8 +67,9 @@ public static class ReportEndpoint
         AppDbContext db,
         IMediaStorage storage,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken,
-        IHubContext<ReportsHub, IReportsHubClient> hub
+        IHubContext<ReportsHub, IReportsHubClient> hub,
+        IClassificationQueue classificationQueue,
+        CancellationToken cancellationToken
     )
     {
         var logger = loggerFactory.CreateLogger("Reports");
@@ -86,20 +88,29 @@ public static class ReportEndpoint
         }
 
         if (meta is null)
+        {
             return Rejected("Brak metadanych.");
+        }
 
         var errors = Validate(meta);
+
         if (errors.Count > 0)
+        {
             return TypedResults.ValidationProblem(errors, title: "Nie przyjęto zgłoszenia");
+        }
 
         if (file.Length == 0)
+        {
             return Rejected("Plik jest pusty.");
+        }
 
         if (!AllowedTypes.TryGetValue(file.ContentType, out var type))
+        {
             return Rejected(
                 $"Nieobsługiwany typ pliku: {file.ContentType}.",
                 StatusCodes.Status415UnsupportedMediaType
             );
+        }
 
         var me = await currentUser.GetOrCreateAsync(cancellationToken);
 
@@ -120,6 +131,7 @@ public static class ReportEndpoint
                 meta.ClientReportId,
                 existing.Id
             );
+
             return TypedResults.Ok(
                 new CreateReportResponse(
                     existing.Id,
@@ -139,11 +151,13 @@ public static class ReportEndpoint
         if (!string.Equals(stored.Sha256, meta.MediaSha256, StringComparison.OrdinalIgnoreCase))
         {
             await storage.DeleteAsync(stored.StorageUri, CancellationToken.None);
+
             logger.LogWarning(
                 "Niezgodny SHA-256: telefon {Client}, serwer {Server}",
                 meta.MediaSha256,
                 stored.Sha256
             );
+
             return Rejected(
                 "Suma kontrolna pliku się nie zgadza — plik uszkodził się w transmisji. Wyślij ponownie.",
                 StatusCodes.Status422UnprocessableEntity
@@ -219,7 +233,8 @@ public static class ReportEndpoint
         try
         {
             var panelDto = (
-                await LoadPanelReportsAsync(
+                await PanelReportQueries.LoadAsync(
+                    db,
                     db.Reports.Where(r => r.Id == report.Id),
                     CancellationToken.None
                 )
@@ -230,6 +245,8 @@ public static class ReportEndpoint
         {
             logger.LogWarning(ex, "Nie udało się powiadomić panelu o zgłoszeniu {Id}", report.Id);
         }
+
+        await classificationQueue.EnqueueAsync(report.Id, CancellationToken.None);
 
         return TypedResults.Created(
             $"/reports/{report.Id}",
@@ -408,7 +425,7 @@ public static class ReportEndpoint
             .Reports.OrderByDescending(r => r.ReceivedAt)
             .Take(Math.Clamp(take ?? 100, 1, 500));
 
-        return TypedResults.Ok(await LoadPanelReportsAsync(query, cancellationToken));
+        return TypedResults.Ok(await PanelReportQueries.LoadAsync(db, query, cancellationToken));
     }
 
     private static async Task<IResult> ChangeStatusAsync(
@@ -523,60 +540,5 @@ public static class ReportEndpoint
             );
 
         return TypedResults.NoContent();
-    }
-
-    private static async Task<List<PanelReportDto>> LoadPanelReportsAsync(
-        IQueryable<Report> query,
-        CancellationToken cancellationToken
-    )
-    {
-        var rows = await query
-            .Select(r => new
-            {
-                r.Id,
-                r.ReportedAt,
-                r.ReceivedAt,
-                r.Status,
-                r.Latitude,
-                r.Longitude,
-                r.GpsAccuracyM,
-                r.Description,
-                ReporterName = r.Reporter.DisplayName,
-                Media = r
-                    .MediaFiles.OrderBy(m => m.Id)
-                    .Select(m => new
-                    {
-                        m.Id,
-                        m.MediaType,
-                        m.MimeType,
-                        m.SizeBytes,
-                        m.DurationS,
-                    })
-                    .ToList(),
-            })
-            .ToListAsync(cancellationToken);
-
-        return rows.Select(r => new PanelReportDto(
-                r.Id,
-                r.ReportedAt,
-                r.ReceivedAt,
-                r.Status.ToString(),
-                r.Latitude,
-                r.Longitude,
-                r.GpsAccuracyM,
-                r.Description,
-                r.ReporterName,
-                r.Media.Count,
-                ReportStatusTransitions.AllowedFrom(r.Status).Select(s => s.ToString()).ToList(),
-                r.Media.Select(m => new MediaInfoDto(
-                        m.Id,
-                        m.MediaType.ToString(),
-                        m.MimeType,
-                        m.SizeBytes,
-                        m.DurationS
-                    ))
-                    .ToList()
-            ))
-            .ToList();
     }
 }

@@ -12,5 +12,7 @@ public sealed record PanelReportDto(
     string? ReporterName,
     int MediaCount,
     IReadOnlyList<string> AllowedNextStatuses,
-    IReadOnlyList<MediaInfoDto> Media
+    IReadOnlyList<MediaInfoDto> Media,
+    int? ThreatLevel,
+    string? ThreatSource
 );

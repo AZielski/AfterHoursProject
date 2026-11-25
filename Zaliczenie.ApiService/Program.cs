@@ -2,9 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Endpoints;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Storage;
 using Zaliczenie.ApiService.Storage.Interfaces;
+using Zaliczenie.ApiService.Threats;
+using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,14 +29,36 @@ builder.AddDroneAuth();
 
 builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 
+builder.Services.AddSingleton<IThreatClassifier, HeuristicThreatClassifier>();
+builder.Services.AddScoped<ThreatAssessmentService>();
+builder.Services.AddSingleton<ClassificationQueue>();
+builder.Services.AddSingleton<IClassificationQueue>(sp =>
+    sp.GetRequiredService<ClassificationQueue>()
+);
+builder.Services.AddHostedService<ClassificationWorker>();
+
 var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapThreatEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+
+    var queue = scope.ServiceProvider.GetRequiredService<IClassificationQueue>();
+    var unassessed = await db
+        .Reports.Where(r =>
+            !db.Classifications.Any(c => c.ReportId == r.Id && c.Source == ClassificationSource.Ai)
+        )
+        .Select(r => r.Id)
+        .ToListAsync();
+
+    foreach (var id in unassessed)
+    {
+        await queue.EnqueueAsync(id);
+    }
 }
 
 app.UseExceptionHandler();

@@ -13,12 +13,18 @@ export function initMap(elementId, lat, lng, zoom) {
 
 export function addMarker(elementId, lat, lng, popupText) {
     const marker = L.marker([lat, lng]).addTo(maps[elementId]);
-    if (popupText) marker.bindPopup(textPopup(popupText));
+
+    if (popupText) {
+        marker.bindPopup(textPopup(popupText));
+    }
 }
 
 export function upsertReportMarker(elementId, report, dotNetRef) {
     const map = maps[elementId];
-    if (!map) return;
+
+    if (!map) {
+        return;
+    }
 
     const markers = reportMarkers[elementId];
     const existing = markers.get(report.id);
@@ -26,12 +32,14 @@ export function upsertReportMarker(elementId, report, dotNetRef) {
     if (existing) {
         existing.setLatLng([report.lat, report.lng]);
         existing.setStyle({ color: report.color, fillColor: report.color });
+        existing.setRadius(report.radius ?? 9);
         existing.setPopupContent(textPopup(report.popup));
         return;
     }
 
     const marker = L.circleMarker([report.lat, report.lng], {
-        radius: 9, weight: 2, color: report.color, fillColor: report.color, fillOpacity: 0.8
+        radius: report.radius ?? 9,
+        weight: 2, color: report.color, fillColor: report.color, fillOpacity: 0.8
     })
         .bindPopup(textPopup(report.popup))
         .addTo(map);
@@ -43,7 +51,11 @@ export function upsertReportMarker(elementId, report, dotNetRef) {
 export function highlightMarker(elementId, id) {
     const map = maps[elementId];
     const marker = reportMarkers[elementId]?.get(id);
-    if (!map || !marker) return;
+
+    if (!map || !marker) {
+        return;
+    }
+
     map.setView(marker.getLatLng(), Math.max(map.getZoom(), 15));
     marker.openPopup();
 }
@@ -51,6 +63,7 @@ export function highlightMarker(elementId, id) {
 export function fitToMarkers(elementId) {
     const map = maps[elementId];
     const markers = [...(reportMarkers[elementId]?.values() ?? [])];
+
     if (map && markers.length > 0) {
         map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), { maxZoom: 15 });
     }

@@ -19,146 +19,261 @@
     <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="LoadAsync" disabled="@loading">Odśwież</button>
 </div>
 
-@if (notice is not null)
+@if (alerts.Count > 0)
 {
-    <div class="alert alert-info py-2 d-flex">
-        <span>@notice</span>
-        <button class="btn-close ms-auto" @onclick="() => notice = null"></button>
-    </div>
-}
-@if (error is not null)
-{
-    <div class="alert alert-danger">@error</div>
-}
-
-<div class="row g-3">
-    <div class="col-lg-7">
-        <div id="@MapId" style="height: 70vh; border-radius: 8px;"></div>
-    </div>
-
-    <div class="col-lg-5" style="max-height: 70vh; overflow-y: auto;">
-
-        @if (selected is not null)
+    <div class="alert alert-danger">
+        <strong>Aktywne alerty: @alerts.Count</strong>
+        @foreach (var alert in alerts)
         {
-            <div class="card mb-3 border-primary">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h5 class="card-title">Zgłoszenie nr @selected.Id</h5>
-                        <button class="btn-close" @onclick="() => selected = null"></button>
-                    </div>
-
-                    <span class="badge mb-2" style="background:@StatusDisplay.Color(selected.Status)">
-                        @StatusDisplay.Name(selected.Status)
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <span class="badge" style="background:@StatusDisplay.ThreatColor(alert.ThreatLevel)">
+                    Poziom @alert.ThreatLevel - @ThreatScale.Name(alert.ThreatLevel)
+                </span>
+                <span>
+                    Zgłoszenie nr @alert.ReportId · @alert.CreatedAtUtc.ToLocalTime().ToString("HH:mm")
+                    · źródło: @(alert.Source == "Ai" ? "sugestia AI" : "ocena oficera")
+                    @if (alert.Status == "Acknowledged")
+                    {
+                        <text> · przyjął(a): @alert.AcknowledgedBy</text>
+                    }
+                </span>
+                <span class="ms-auto">
+                    <button class="btn btn-sm btn-light" @onclick="() => ShowReportAsync(alert.ReportId)">Pokaż</button>
+                    @if (alert.Status == "New")
+                    {
+                        <button class="btn btn-sm btn-warning" @onclick="() => AcknowledgeAsync(alert.Id)">Przyjmuję</button>
+                    }
+                    <AuthorizeView Policy="@AuthPolicies.Officer" Context="officerContext">
+                        <button class="btn btn-sm btn-outline-dark"
+                                @onclick="() => ResolveAsync(alert.Id, false)">Rozwiązany</button>
+                        <button class="btn btn-sm btn-outline-dark" @onclick="() => ResolveAsync(alert.Id, true)">Fałszywy
+                            alarm</button>
+                        </AuthorizeView>
                     </span>
-                    <div class="small text-muted mb-2">
-                        @selected.ReportedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
-                        · @selected.ReporterName
-                        · ±@(selected.GpsAccuracyMeters?.ToString("F0") ?? "?") m
-                    </div>
+                </div>
+            }
+        </div>
+    }
 
-                    @if (!string.IsNullOrWhiteSpace(selected.Description))
-                    {
-                        <p>@selected.Description</p> @* Razor koduje znaki < > — bezpieczne *@
-                    }
+    @if (notice is not null)
+    {
+        <div class="alert alert-info py-2 d-flex">
+            <span>@notice</span>
+            <button class="btn-close ms-auto" @onclick="() => notice = null"></button>
+        </div>
+    }
+    @if (error is not null)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
 
-                    @foreach (var media in selected.Media)
-                    {
-                        var url = $"panel-media/{selected.Id}/{media.Id}";
-                        if (media.MediaType == "Photo")
-                        {
-                            <a href="@url" target="_blank">
-                                <img src="@url" class="img-fluid rounded mb-2" alt="Zdjęcie zgłoszenia" />
-                            </a>
-                        }
-                        else
-                        {
-                            <video src="@url" controls preload="metadata" class="w-100 rounded mb-2"></video>
-                        }
-                    }
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div id="@MapId" style="height: 70vh; border-radius: 8px;"></div>
+        </div>
 
-                    <hr />
-                    @if (targetStatus is null)
-                    {
-                        @if (selected.AllowedNextStatuses.Count == 0)
+        <div class="col-lg-5" style="max-height: 70vh; overflow-y: auto;">
+
+            @if (selected is not null)
+            {
+                <div class="card mb-3 border-primary">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h5 class="card-title">Zgłoszenie nr @selected.Id</h5>
+                            <button class="btn-close" @onclick="() => selected = null"></button>
+                        </div>
+
+                        <span class="badge mb-2" style="background:@StatusDisplay.Color(selected.Status)">
+                            @StatusDisplay.Name(selected.Status)
+                        </span>
+                        <div class="small text-muted mb-2">
+                            @selected.ReportedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+                            · @selected.ReporterName
+                            · ±@(selected.GpsAccuracyMeters?.ToString("F0") ?? "?") m
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(selected.Description))
                         {
-                            <small class="text-muted">Sprawa zamknięta.</small>
+                            <p>@selected.Description</p>
                         }
-                        else
+
+                        @foreach (var media in selected.Media)
                         {
-                            <div class="small mb-1">Decyzja:</div>
-                            @foreach (var next in selected.AllowedNextStatuses)
+                            var url = $"panel-media/{selected.Id}/{media.Id}";
+                            if (media.MediaType == "Photo")
                             {
-                                <button class="btn btn-sm btn-outline-secondary me-1 mb-1" @onclick="() => StartChange(next)">
-                                    @StatusDisplay.Name(next)
-                                </button>
+                                <a href="@url" target="_blank">
+                                    <img src="@url" class="img-fluid rounded mb-2" alt="Zdjęcie zgłoszenia" />
+                                </a>
+                            }
+                            else
+                            {
+                                <video src="@url" controls preload="metadata" class="w-100 rounded mb-2"></video>
                             }
                         }
-                    }
-                    else
-                    {
-                        <div class="small mb-1">
-                            @StatusDisplay.Name(selected.Status) → <strong>@StatusDisplay.Name(targetStatus)</strong>
-                        </div>
-                        <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie decyzji"
-                                  @bind="comment"></textarea>
-                        @if (formError is not null)
+
+                        <hr />
+                        <h6>Ocena zagrożenia</h6>
+                        @if (classifications is null)
                         {
-                            <div class="text-danger small mb-1">@formError</div>
+                            <small class="text-muted">Ładowanie…</small>
                         }
-                        <button class="btn btn-sm btn-primary me-1" @onclick="ConfirmAsync"
-                                disabled="@saving">Zatwierdź</button>
-                        <button class="btn btn-sm btn-link" @onclick="() => targetStatus = null">Anuluj</button>
+                        else if (classifications.Count == 0)
+                        {
+                            <small class="text-muted">Brak oceny — analiza AI w toku…</small>
+                        }
+                        else
+                        {
+                            @foreach (var c in classifications)
+                            {
+                                <div class="border rounded p-2 mb-2 @(c.Source == "Ai" ? "bg-light" : "")">
+                                    <div class="d-flex justify-content-between flex-wrap gap-1">
+                                        <span class="badge" style="background:@StatusDisplay.ThreatColor(c.ThreatLevel)">
+                                            @c.ThreatLevel - @ThreatScale.Name(c.ThreatLevel)
+                                        </span>
+                                        <small class="text-muted">
+                                            @(c.Source == "Ai"
+                                                ? $"Sugestia AI ({c.AiModel}), pewność {c.Confidence:P0}"
+                                                : $"Ocena oficera: {c.OfficerName}")
+                                            · @c.CreatedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")
+                                        </small>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(c.Justification))
+                                    {
+                                        <small>@c.Justification</small>
+                                    }
+                                </div>
+                            }
+                        }
+
+                        <AuthorizeView Policy="@AuthPolicies.Officer" Context="officerContext">
+                            <div class="mt-2">
+                                <select class="form-select form-select-sm mb-1" @bind="classifyLevel">
+                                    @foreach (var level in ThreatScale.Levels)
+                                    {
+                                        <option value="@level.Level">@level.Level - @level.Name</option>
+                                    }
+                                </select>
+                                <small class="text-muted d-block mb-1">@ThreatScale.Description(classifyLevel)</small>
+                                <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie oceny"
+                                          @bind="classifyJustification"></textarea>
+                                @if (classifyError is not null)
+                                {
+                                    <div class="text-danger small mb-1">@classifyError</div>
+                                }
+                                <button class="btn btn-sm btn-danger me-1" @onclick="ClassifyAsync" disabled="@classifying">
+                                    Zatwierdź ocenę
+                                </button>
+                                @if (LatestAi is not null)
+                                {
+                                    <button class="btn btn-sm btn-link" @onclick="AcceptAiSuggestion">
+                                        Przejmij sugestię AI (poziom @LatestAi.ThreatLevel)
+                                    </button>
+                                }
+                            </div>
+                        </AuthorizeView>
+
+                        <hr />
+                        @if (targetStatus is null)
+                        {
+                            @if (selected.AllowedNextStatuses.Count == 0)
+                            {
+                                <small class="text-muted">Sprawa zamknięta.</small>
+                            }
+                            else
+                            {
+                                <div class="small mb-1">Decyzja:</div>
+                                @foreach (var next in selected.AllowedNextStatuses)
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary me-1 mb-1" @onclick="() => StartChange(next)">
+                                        @StatusDisplay.Name(next)
+                                    </button>
+                                }
+                            }
+                        }
+                        else
+                        {
+                            <div class="small mb-1">
+                                @StatusDisplay.Name(selected.Status) → <strong>@StatusDisplay.Name(targetStatus)</strong>
+                            </div>
+                            <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie decyzji"
+                                      @bind="comment"></textarea>
+                            @if (formError is not null)
+                            {
+                                <div class="text-danger small mb-1">@formError</div>
+                            }
+                            <button class="btn btn-sm btn-primary me-1" @onclick="ConfirmAsync"
+                                    disabled="@saving">Zatwierdź</button>
+                            <button class="btn btn-sm btn-link" @onclick="() => targetStatus = null">Anuluj</button>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (reports is null)
+            {
+                <p>Ładowanie…</p>
+            }
+            else if (reports.Count == 0)
+            {
+                <p>Brak zgłoszeń.</p>
+            }
+            else
+            {
+                <div class="list-group">
+                    @foreach (var r in reports)
+                    {
+                        <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                                @onclick="() => SelectAsync(r)">
+                            <div class="d-flex justify-content-between gap-1">
+                                <strong>Nr @r.Id</strong>
+                                <span>
+                                    <span class="badge" style="background:@StatusDisplay.ThreatColor(r.ThreatLevel)"
+                                          title="@(r.ThreatSource == "Officer" ? "Ocena oficera" : "Sugestia AI")">
+                                        @(r.ThreatLevel is null ? "?" : $"Z{r.ThreatLevel}")@(r.ThreatSource == "Ai" ? "*" : "")
+                                    </span>
+                                    <span class="badge"
+                                          style="background:@StatusDisplay.Color(r.Status)">@StatusDisplay.Name(r.Status)</span>
+                                </span>
+                            </div>
+                            <small>@r.ReportedAtUtc.ToLocalTime().ToString("dd.MM HH:mm") · @r.ReporterName</small>
+                        </button>
                     }
                 </div>
-            </div>
-        }
-
-        @if (reports is null)
-        {
-            <p>Ładowanie…</p>
-        }
-        else if (reports.Count == 0)
-        {
-            <p>Brak zgłoszeń.</p>
-        }
-        else
-        {
-            <div class="list-group">
-                @foreach (var r in reports)
-                {
-                    <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
-                            @onclick="() => SelectAsync(r)">
-                        <div class="d-flex justify-content-between">
-                            <strong>Nr @r.Id</strong>
-                            <span class="badge"
-                                  style="background:@StatusDisplay.Color(r.Status)">@StatusDisplay.Name(r.Status)</span>
-                        </div>
-                        <small>@r.ReportedAtUtc.ToLocalTime().ToString("dd.MM HH:mm") · @r.ReporterName</small>
-                    </button>
+                <small class="text-muted">Z0-Z4: poziom zagrożenia · * = sugestia AI, jeszcze niezatwierdzona przez
+                    oficera</small>
                 }
             </div>
-        }
-    </div>
-</div>
+        </div>
 
 @code {
     private const string MapId = "reports-map";
 
     private List<PanelReportDto>? reports;
+    private List<AlertDto> alerts = [];
     private PanelReportDto? selected;
     private string? targetStatus, comment, formError, error, notice;
     private bool loading, saving, live, mapReady;
+
+    private List<ClassificationDto>? classifications;
+    private int classifyLevel;
+    private string? classifyJustification;
+    private long? basedOnAiId;
+    private string? classifyError;
+    private bool classifying;
+
+    private ClassificationDto? LatestAi => classifications?.FirstOrDefault(c => c.Source == "Ai");
 
     private HubConnection? hub;
     private IJSObjectReference? mapModule;
     private DotNetObjectReference<Reports>? selfRef;
 
-    // OnAfterRenderAsync(firstRender) uruchamia się dopiero w trybie interaktywnym —
-    // dopiero wtedy jest przeglądarka, w której można stworzyć mapę.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
+        {
             return;
+        }
 
         selfRef = DotNetObjectReference.Create(this);
         mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
@@ -177,16 +292,27 @@
         try
         {
             reports = (await Api.GetPanelReportsAsync()).ToList();
+            alerts = (await Api.GetOpenAlertsAsync()).ToList();
 
             if (mapReady)
             {
                 foreach (var report in reports)
+                {
                     await UpsertMarkerAsync(report);
+                }
+
                 await mapModule!.InvokeVoidAsync("fitToMarkers", MapId);
             }
 
             if (selected is not null)
+            {
                 selected = reports.FirstOrDefault(r => r.Id == selected.Id);
+
+                if (selected is not null)
+                {
+                    await LoadClassificationsAsync(selected.Id);
+                }
+            }
         }
         catch (ApiException ex)
         {
@@ -200,29 +326,113 @@
 
     private async Task SelectAsync(PanelReportDto report)
     {
-        Select(report);
+        await SelectCoreAsync(report);
         await mapModule!.InvokeVoidAsync("highlightMarker", MapId, report.Id);
     }
 
-    private void Select(PanelReportDto report)
+    private async Task SelectCoreAsync(PanelReportDto report)
     {
         selected = report;
         targetStatus = null;
         comment = null;
         formError = null;
+        classifyError = null;
+        classifyJustification = null;
+        basedOnAiId = null;
+        classifyLevel = report.ThreatLevel ?? 1;
+        await LoadClassificationsAsync(report.Id);
+    }
+
+    private async Task ShowReportAsync(long? reportId)
+    {
+        var report = reports?.FirstOrDefault(r => r.Id == reportId);
+
+        if (report is not null)
+        {
+            await SelectAsync(report);
+        }
     }
 
     [JSInvokable]
-    public Task OnMarkerClicked(long id)
+    public async Task OnMarkerClicked(long id)
     {
         var report = reports?.FirstOrDefault(r => r.Id == id);
+
         if (report is not null)
         {
-            Select(report);
+            await SelectCoreAsync(report);
             StateHasChanged();
         }
-        return Task.CompletedTask;
     }
+
+    private async Task LoadClassificationsAsync(long reportId)
+    {
+        classifications = null;
+
+        try
+        {
+            classifications = (await Api.GetClassificationsAsync(reportId)).ToList();
+        }
+        catch (ApiException ex)
+        {
+            classifyError = ex.Message;
+            classifications = [];
+        }
+    }
+
+    private void AcceptAiSuggestion()
+    {
+        if (LatestAi is null)
+        {
+            return;
+        }
+
+        classifyLevel = LatestAi.ThreatLevel;
+        basedOnAiId = LatestAi.Id;
+        classifyJustification = $"Potwierdzam sugestię AI. {LatestAi.Justification}";
+    }
+
+    private async Task ClassifyAsync()
+    {
+        classifying = true;
+        classifyError = null;
+        try
+        {
+            await Api.ClassifyAsync(selected!.Id, new ClassifyReportRequest(
+                classifyLevel, LatestAi?.ObjectType, classifyJustification ?? "", basedOnAiId));
+            classifyJustification = null;
+            basedOnAiId = null;
+            await LoadClassificationsAsync(selected.Id);
+        }
+        catch (ApiException ex)
+        {
+            classifyError = ex.Message;
+        }
+        finally
+        {
+            classifying = false;
+        }
+    }
+
+    private async Task AcknowledgeAsync(long alertId)
+    {
+        try
+        {
+            await Api.AcknowledgeAlertAsync(alertId);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task ResolveAsync(long alertId, bool falseAlarm)
+    {
+        try { await Api.ResolveAlertAsync(alertId, falseAlarm); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+
+    // ---------------- Decyzja o statusie ----------------
 
     private void StartChange(string next)
     {
@@ -240,25 +450,22 @@
             await Api.ChangeStatusAsync(selected!.Id,
                 new ChangeReportStatusRequest(selected.Status, targetStatus!, comment));
             targetStatus = null;
-
             if (!live)
-            {
                 await LoadAsync();
-            }
         }
         catch (ApiException ex)
         {
             formError = ex.Message;
             if (ex.StatusCode == 409)
-            {
                 await LoadAsync();
-            }
         }
         finally
         {
             saving = false;
         }
     }
+
+    // ---------------- Na żywo (SignalR) ----------------
 
     private async Task ConnectHubAsync()
     {
@@ -288,13 +495,30 @@
             StateHasChanged();
         }));
 
+        hub.On<PanelReportDto>(ReportsHubContract.ReportUpdated, report => InvokeAsync(async () =>
+        {
+            reports ??= [];
+            var index = reports.FindIndex(r => r.Id == report.Id);
+            if (index >= 0)
+                reports[index] = report;
+            else
+                reports.Insert(0, report);
+
+            await UpsertMarkerAsync(report);
+
+            if (selected?.Id == report.Id)
+            {
+                selected = report;
+                await LoadClassificationsAsync(report.Id);
+            }
+            StateHasChanged();
+        }));
+
         hub.On<ReportStatusChangedEvent>(ReportsHubContract.ReportStatusChanged, change => InvokeAsync(async () =>
         {
             var index = reports?.FindIndex(r => r.Id == change.Id) ?? -1;
             if (index < 0)
-            {
                 return;
-            }
 
             var updated = reports![index] with
             {
@@ -307,17 +531,27 @@
             if (selected?.Id == change.Id)
             {
                 if (targetStatus is not null && !saving)
-                {
                     notice = $"{change.ChangedBy} zmienił(a) status zgłoszenia nr {change.Id} na „{StatusDisplay.Name(change.Status)}”.";
-                }
                 selected = updated;
-
                 if (!saving)
-                {
                     targetStatus = null;
-                }
             }
+            StateHasChanged();
+        }));
 
+        hub.On<AlertDto>(ReportsHubContract.AlertRaised, alert => InvokeAsync(() =>
+        {
+            alerts.RemoveAll(a => a.Id == alert.Id);
+            alerts.Insert(0, alert);
+            notice = $"⚠ ALERT: zgłoszenie nr {alert.ReportId}, poziom zagrożenia {alert.ThreatLevel} – {ThreatScale.Name(alert.ThreatLevel)}.";
+            StateHasChanged();
+        }));
+
+        hub.On<AlertDto>(ReportsHubContract.AlertUpdated, alert => InvokeAsync(() =>
+        {
+            alerts.RemoveAll(a => a.Id == alert.Id);
+            if (alert.Status is "New" or "Acknowledged")
+                alerts.Insert(0, alert);
             StateHasChanged();
         }));
 
@@ -343,16 +577,16 @@
             lat = report.Latitude,
             lng = report.Longitude,
             color = StatusDisplay.Color(report.Status),
+            radius = report.ThreatLevel >= ThreatScale.AlertThreshold ? 15 : 9,
             popup = $"Nr {report.Id} · {StatusDisplay.Name(report.Status)}\n" +
+                    $"Zagrożenie: {(report.ThreatLevel is { } t ? $"{t} – {ThreatScale.Name(t)}" : "nieocenione")}\n" +
                     $"{report.ReportedAtUtc.ToLocalTime():dd.MM HH:mm}\n{report.Description}",
         }, selfRef).AsTask();
 
     public async ValueTask DisposeAsync()
     {
         if (hub is not null)
-        {
             await hub.DisposeAsync();
-        }
 
         if (mapModule is not null)
         {
@@ -363,7 +597,6 @@
             }
             catch (JSDisconnectedException)
             {
-                
             }
         }
 

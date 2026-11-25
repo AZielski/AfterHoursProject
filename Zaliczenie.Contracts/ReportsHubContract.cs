@@ -5,4 +5,7 @@ public static class ReportsHubContract
     public const string Path = "/hubs/reports";
     public const string ReportCreated = "ReportCreated";
     public const string ReportStatusChanged = "ReportStatusChanged";
+    public const string ReportUpdated = "ReportUpdated";
+    public const string AlertRaised = "AlertRaised";
+    public const string AlertUpdated = "AlertUpdated";
 }
