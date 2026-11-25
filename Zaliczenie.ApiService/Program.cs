@@ -41,6 +41,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapReportEndpoints();
+app.MapAuthDemoEndpoints();
 
 app.MapGet("/", () => "API service is running.");
 

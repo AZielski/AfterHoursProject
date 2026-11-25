@@ -1,0 +1,157 @@
+@page "/zgloszenia"
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Exceptions
+@using Zaliczenie.Web.Others
+@inject DroneApiClient Api
+
+<PageTitle>Zgłoszenia</PageTitle>
+
+<h1>Zgłoszenia mieszkańców</h1>
+
+<button class="btn btn-outline-primary mb-3" @onclick="LoadAsync" disabled="@loading">
+    @(loading ? "Ładowanie…" : "Odśwież")
+</button>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (reports is null)
+{
+    <p>Ładowanie…</p>
+}
+else if (reports.Count == 0)
+{
+    <p>Brak zgłoszeń.</p>
+}
+else
+{
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th>Nr</th>
+                <th>Zgłoszono</th>
+                <th>Status</th>
+                <th>Lokalizacja</th>
+                <th>Opis</th>
+                <th>Zgłaszający</th>
+                <th style="min-width:280px">Decyzja</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in reports)
+            {
+                <tr>
+                    <td>@r.Id</td>
+                    <td>@r.ReportedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                    <td>
+                        <span class="badge" style="background:@StatusDisplay.Color(r.Status)">
+                            @StatusDisplay.Name(r.Status)
+                        </span>
+                    </td>
+                    <td><small>@r.Latitude.ToString("F5"), @r.Longitude.ToString("F5")</small></td>
+                    <td><small>@r.Description</small></td>
+                    <td><small>@r.ReporterName</small></td>
+                    <td>
+                        @if (editing?.Id == r.Id)
+                        {
+                            <div class="small mb-1">
+                                @StatusDisplay.Name(r.Status) → <strong>@StatusDisplay.Name(targetStatus!)</strong>
+                            </div>
+                            <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie decyzji"
+                                      @bind="comment"></textarea>
+                            @if (formError is not null)
+                            {
+                                <div class="text-danger small mb-1">@formError</div>
+                            }
+                            <button class="btn btn-sm btn-primary me-1" @onclick="ConfirmAsync"
+                                    disabled="@saving">Zatwierdź</button>
+                            <button class="btn btn-sm btn-link" @onclick="Cancel">Anuluj</button>
+                        }
+                        else if (r.AllowedNextStatuses.Count == 0)
+                        {
+                            <small class="text-muted">Sprawa zamknięta</small>
+                        }
+                        else
+                        {
+                            @foreach (var next in r.AllowedNextStatuses)
+                            {
+                                <button class="btn btn-sm btn-outline-secondary me-1 mb-1" @onclick="() => StartChange(r, next)">
+                                    @StatusDisplay.Name(next)
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<PanelReportDto>? reports;
+    private string? error;
+    private bool loading;
+
+    private PanelReportDto? editing;
+    private string? targetStatus;
+    private string? comment;
+    private string? formError;
+    private bool saving;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        
+        try
+        {
+            reports = (await Api.GetPanelReportsAsync()).ToList();
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void StartChange(PanelReportDto report, string next)
+    {
+        editing = report;
+        targetStatus = next;
+        comment = null;
+        formError = null;
+    }
+
+    private void Cancel() => editing = null;
+
+    private async Task ConfirmAsync()
+    {
+        saving = true;
+        formError = null;
+
+        try
+        {
+            await Api.ChangeStatusAsync(editing!.Id,
+                new ChangeReportStatusRequest(editing.Status, targetStatus!, comment));
+            editing = null;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            formError = ex.Message;
+            if (ex.StatusCode == 409)
+                await LoadAsync(); // konflikt — pokaż aktualny stan
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

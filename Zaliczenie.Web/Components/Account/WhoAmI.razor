@@ -1,5 +1,8 @@
 @page "/whoami"
 @attribute [Authorize]
+@rendermode InteractiveServer
+@inject DroneApiClient api
+@inject ILogger<WhoAmI> logger
 
 <PageTitle>Kim jestem</PageTitle>
 
@@ -8,11 +11,19 @@
 
 <AuthorizeView>
     <table class="table table-sm w-auto">
-        <thead><tr><th>Claim</th><th>Wartość</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Claim</th>
+                <th>Wartość</th>
+            </tr>
+        </thead>
         <tbody>
             @foreach (var claim in context.User.Claims)
             {
-                <tr><td><code>@claim.Type</code></td><td>@claim.Value</td></tr>
+                <tr>
+                    <td><code>@claim.Type</code></td>
+                    <td>@claim.Value</td>
+                </tr>
             }
         </tbody>
     </table>
@@ -32,13 +43,15 @@
     private async Task CallApi()
     {
         loading = true;
+
         try
         {
-        
+            apiResult = await api.GetMeRawAsync();
         }
         catch (Exception ex)
         {
             apiResult = ex.Message;
+            logger.LogError(ex, "Error during API call.");
         }
         finally
         {

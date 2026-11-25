@@ -28,6 +28,13 @@ public static class ReportEndpoint
 
     public static IEndpointRouteBuilder MapReportEndpoints(this IEndpointRouteBuilder app)
     {
+        var panel = app.MapGroup("/panel/reports")
+            .RequireAuthorization(AuthPolicies.Panel)
+            .AddEndpointFilter<ActiveUserFilter>();
+
+        panel.MapGet("/", GetPanelReportsAsync);
+        panel.MapPost("/{id:long}/status", ChangeStatusAsync);
+
         app.MapPost("/reports", CreateReportAsync)
             .RequireAuthorization(AuthPolicies.Resident)
             .AddEndpointFilter<ActiveUserFilter>()
@@ -42,7 +49,6 @@ public static class ReportEndpoint
             .RequireAuthorization(AuthPolicies.Resident)
             .AddEndpointFilter<ActiveUserFilter>();
 
-        // Zdjęcie/nagranie: właściciel ALBO służby — sprawdzane w kodzie, nie w polityce
         app.MapGet("/reports/{id:long}/media/{mediaId:long}", GetMediaAsync)
             .RequireAuthorization()
             .AddEndpointFilter<ActiveUserFilter>();
@@ -62,7 +68,6 @@ public static class ReportEndpoint
     {
         var logger = loggerFactory.CreateLogger("Reports");
 
-        // ---------- 1. Metadane ----------
         CreateReportMetadata? meta;
         try
         {
@@ -83,7 +88,6 @@ public static class ReportEndpoint
         if (errors.Count > 0)
             return TypedResults.ValidationProblem(errors, title: "Nie przyjęto zgłoszenia");
 
-        // ---------- 2. Plik ----------
         if (file.Length == 0)
             return Rejected("Plik jest pusty.");
 
@@ -95,7 +99,6 @@ public static class ReportEndpoint
 
         var me = await currentUser.GetOrCreateAsync(cancellationToken);
 
-        // ---------- 3. Idempotencja: czy to ponowienie? ----------
         var existing = await db
             .Reports.Where(r => r.ReporterId == me.Id && r.ClientReportId == meta.ClientReportId)
             .Select(r => new
@@ -123,7 +126,6 @@ public static class ReportEndpoint
             );
         }
 
-        // ---------- 4. Zapis pliku + weryfikacja SHA-256 ----------
         StoredMediaDto stored;
         await using (var stream = file.OpenReadStream())
         {
@@ -144,7 +146,6 @@ public static class ReportEndpoint
             );
         }
 
-        // ---------- 5. Rekordy w bazie ----------
         var report = new Report
         {
             ReporterId = me.Id,
@@ -199,7 +200,6 @@ public static class ReportEndpoint
         }
         catch
         {
-            // Kompensacja: baza się nie udała → usuń plik, żeby nie został „sierotą”
             await storage.DeleteAsync(stored.StorageUri, CancellationToken.None);
             throw;
         }
@@ -355,9 +355,144 @@ public static class ReportEndpoint
             .SingleOrDefaultAsync(cancellationToken);
 
         if (media is null)
+        {
             return Results.NotFound();
+        }
 
         var stream = await storage.OpenReadAsync(media.StorageUri, cancellationToken);
         return TypedResults.Stream(stream, media.MimeType, enableRangeProcessing: true);
+    }
+
+    private static async Task<IResult> GetPanelReportsAsync(
+        AppDbContext db,
+        int? take,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await db
+            .Reports.OrderByDescending(r => r.ReceivedAt)
+            .Take(Math.Clamp(take ?? 100, 1, 500))
+            .Select(r => new
+            {
+                r.Id,
+                r.ReportedAt,
+                r.ReceivedAt,
+                r.Status,
+                r.Latitude,
+                r.Longitude,
+                r.GpsAccuracyM,
+                r.Description,
+                ReporterName = r.Reporter.DisplayName,
+                MediaCount = r.MediaFiles.Count,
+            })
+            .ToListAsync(cancellationToken);
+
+        var result = rows.Select(r => new PanelReportDto(
+                r.Id,
+                r.ReportedAt,
+                r.ReceivedAt,
+                r.Status.ToString(),
+                r.Latitude,
+                r.Longitude,
+                r.GpsAccuracyM,
+                r.Description,
+                r.ReporterName,
+                r.MediaCount,
+                ReportStatusTransitions.AllowedFrom(r.Status).Select(s => s.ToString()).ToList()
+            ))
+            .ToList();
+
+        return TypedResults.Ok(result);
+    }
+
+    private static async Task<IResult> ChangeStatusAsync(
+        long id,
+        ChangeReportStatusRequest request,
+        CurrentUserService currentUser,
+        AppDbContext db,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            !Enum.TryParse<ReportStatus>(request.NewStatus, out var newStatus)
+            || !Enum.TryParse<ReportStatus>(request.ExpectedStatus, out var expectedStatus)
+        )
+            return Rejected("Nieznany status.");
+
+        var report = await db.Reports.SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (report is null)
+            return Results.NotFound();
+
+        if (report.Status != expectedStatus)
+            return TypedResults.Problem(
+                title: "Konflikt",
+                detail: $"Status zgłoszenia zmienił się w międzyczasie (teraz: {report.Status}). Odśwież listę.",
+                statusCode: StatusCodes.Status409Conflict
+            );
+
+        if (!ReportStatusTransitions.CanTransition(report.Status, newStatus))
+            return Rejected(
+                $"Niedozwolona zmiana statusu: {report.Status} → {newStatus}.",
+                StatusCodes.Status422UnprocessableEntity
+            );
+
+        if (
+            ReportStatusTransitions.RequiresComment(newStatus)
+            && string.IsNullOrWhiteSpace(request.Comment)
+        )
+            return Rejected(
+                "Ta decyzja wymaga uzasadnienia.",
+                StatusCodes.Status422UnprocessableEntity
+            );
+
+        var me = await currentUser.GetOrCreateAsync(cancellationToken);
+        var oldStatus = report.Status;
+        var comment = request.Comment?.Trim();
+
+        report.Status = newStatus;
+
+        db.ReportStatusHistory.Add(
+            new ReportStatusHistory
+            {
+                ReportId = report.Id,
+                OldStatus = oldStatus,
+                NewStatus = newStatus,
+                ChangedById = me.Id,
+                Comment = comment,
+            }
+        );
+
+        db.AuditLog.Add(
+            new AuditLog
+            {
+                UserId = me.Id,
+                Action = "change_report_status",
+                EntityType = "report",
+                EntityId = report.Id.ToString(),
+                Details = JsonSerializer.Serialize(
+                    new
+                    {
+                        from = oldStatus.ToString(),
+                        to = newStatus.ToString(),
+                        comment,
+                    }
+                ),
+            }
+        );
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        loggerFactory
+            .CreateLogger("Reports")
+            .LogInformation(
+                "Zgłoszenie {Id}: {From} → {To} (operator {User})",
+                report.Id,
+                oldStatus,
+                newStatus,
+                me.Id
+            );
+
+        return TypedResults.NoContent();
     }
 }

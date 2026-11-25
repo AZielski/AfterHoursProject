@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.Extensions.Options;
 using Zaliczenie.Web;
 using Zaliczenie.Web.Auth;
 using Zaliczenie.Web.Components;
@@ -69,6 +68,18 @@ builder
     .AddPolicy(AuthPolicies.Admin, p => p.RequireRole(AuthRoles.Admin));
 
 builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddTransient<AccessTokenHandler>();
+
+builder
+    .Services.AddHttpClient<DroneApiClient>(client =>
+    {
+        client.BaseAddress = new("https+http://apiservice");
+    })
+    .AddHttpMessageHandler<AccessTokenHandler>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

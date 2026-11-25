@@ -7,13 +7,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Zaliczenie.ServiceDefaults\Zaliczenie.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Zaliczenie.Contracts\Zaliczenie.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.0-preview.1.26567.5" />
-    <PackageReference
-      Include="Microsoft.AspNetCore.Authentication.OpenIdConnect"
-      Version="11.0.0"
-    />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.0" />
   </ItemGroup>
 </Project>

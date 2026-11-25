@@ -1,0 +1,80 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Aspire: AppHost (cały projekt)",
+            "type": "aspire",
+            "request": "launch",
+            "program": "${workspaceFolder}/Zaliczenie.AppHost/Zaliczenie.AppHost.csproj"
+        },
+        {
+            "name": "AppHost (coreclr)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-apphost",
+            "program": "${workspaceFolder}/Zaliczenie.AppHost/bin/Debug/net11.0/Zaliczenie.AppHost.dll",
+            "cwd": "${workspaceFolder}/Zaliczenie.AppHost",
+            "console": "integratedTerminal",
+            "stopAtEntry": false,
+            "env": {
+                "DOTNET_ENVIRONMENT": "Development",
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            }
+        },
+        {
+            "name": "Web (https)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-web",
+            "program": "${workspaceFolder}/Zaliczenie.Web/bin/Debug/net11.0/Zaliczenie.Web.dll",
+            "cwd": "${workspaceFolder}/Zaliczenie.Web",
+            "stopAtEntry": false,
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+            },
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "https://localhost:7225;http://localhost:5243"
+            },
+            "sourceFileMap": {
+                "/Views": "${workspaceFolder}/Zaliczenie.Web/Views"
+            }
+        },
+        {
+            "name": "Web (http)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-web",
+            "program": "${workspaceFolder}/Zaliczenie.Web/bin/Debug/net11.0/Zaliczenie.Web.dll",
+            "cwd": "${workspaceFolder}/Zaliczenie.Web",
+            "stopAtEntry": false,
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+            },
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "http://localhost:5243"
+            }
+        },
+        {
+            "name": "ApiService",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-api",
+            "program": "${workspaceFolder}/Zaliczenie.ApiService/bin/Debug/net11.0/Zaliczenie.ApiService.dll",
+            "cwd": "${workspaceFolder}/Zaliczenie.ApiService",
+            "stopAtEntry": false,
+            "launchSettingsProfile": "https",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            }
+        },
+        {
+            "name": "Attach do procesu .NET",
+            "type": "coreclr",
+            "request": "attach"
+        }
+    ]
+}
