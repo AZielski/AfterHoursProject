@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Zaliczenie.BaseStation-3cbe83b7-03e3-4ea5-bb10-664af3c0ef8a</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zaliczenie.ServiceDefaults\Zaliczenie.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Zaliczenie.Contracts\Zaliczenie.Contracts.csproj" />
+  </ItemGroup>
+</Project>

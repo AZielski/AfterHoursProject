@@ -1,0 +1,290 @@
+@page "/urzadzenia"
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.SignalR.Client
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Exceptions
+@rendermode InteractiveServer
+@inject DroneApiClient Api
+@inject PanelHubFactory HubFactory
+
+<PageTitle>Urządzenia IoT</PageTitle>
+
+<div class="d-flex align-items-center gap-3 mb-3">
+    <h1 class="h3 mb-0">Urządzenia IoT stacji bazowych</h1>
+    <span class="badge @(live ? "bg-success" : "bg-secondary")">@(live ? "● na żywo" : "○ bez aktualizacji")</span>
+    <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="LoadAsync">Odśwież</button>
+</div>
+
+@if (notice is not null)
+{
+    <div class="alert @(notice.StartsWith("✓") ? "alert-success" : "alert-warning") py-2 d-flex">
+        <span>@notice</span>
+        <button class="btn-close ms-auto" @onclick="() => notice = null"></button>
+    </div>
+}
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (devices is null)
+{
+    <p>Ładowanie…</p>
+}
+else if (devices.Count == 0)
+{
+    <p>Brak zarejestrowanych stacji. Sprawdź w dashboardzie Aspire, czy zasoby <code>station-…</code> działają.</p>
+}
+else
+{
+    @foreach (var station in devices.GroupBy(d => (d.StationCode, d.StationName)))
+    {
+        var problems = station.Count(d => d.Status != "Online");
+
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center">
+                <strong>@station.Key.StationName</strong>
+                <span class="text-muted ms-2">(@station.Key.StationCode)</span>
+                <span class="ms-auto badge @(problems == 0 ? "bg-success" : "bg-danger")">
+                    @(problems == 0 ? "Wszystkie urządzenia sprawne" : $"Urządzenia z problemami: {problems}")
+                </span>
+            </div>
+            <table class="table table-sm table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Urządzenie</th>
+                        <th>Nr seryjny</th>
+                        <th>Sterownik</th>
+                        <th>Stan</th>
+                        <th>Temp.</th>
+                        <th>Ostatni sygnał</th>
+                        <th>Kod błędu</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in station)
+                    {
+                        <tr role="button" class="@(expandedId == d.Id ? "table-active" : "")"
+                            @onclick="() => ToggleHistoryAsync(d.Id)">
+                            <td>@DeviceDisplay.TypeName(d.DeviceType)<br /><small class="text-muted">@d.Model</small></td>
+                            <td><code>@d.SerialNumber</code></td>
+                            <td><small>@d.DriverName @d.DriverVersion</small></td>
+                            <td>
+                                <span class="badge" style="background:@DeviceDisplay.StatusColor(d.Status)">
+                                    @DeviceDisplay.StatusName(d.Status)
+                                </span>
+                            </td>
+                            <td>@(d.TemperatureC is { } t ? $"{t:F1} °C" : "—")</td>
+                            <td><small>@Ago(d.LastSeenAtUtc)</small></td>
+                            <td><small class="text-danger">@d.LastErrorCode</small></td>
+                        </tr>
+
+                        @if (expandedId == d.Id)
+                        {
+                            <tr>
+                                <td colspan="7" class="bg-light">
+                                    <strong class="small">Historia autotestów</strong>
+                                    @if (history is null)
+                                    {
+                                        <div class="small">Ładowanie…</div>
+                                    }
+                                    else
+                                    {
+                                        <table class="table table-sm small mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Czas</th>
+                                                    <th>Wynik</th>
+                                                    <th>Zasilanie</th>
+                                                    <th>Temp.</th>
+                                                    <th>Opóźnienie</th>
+                                                    <th>Kod</th>
+                                                    <th>Szczegóły</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var h in history)
+                                                {
+                                                    <tr>
+                                                        <td>@h.TestedAtUtc.ToLocalTime().ToString("HH:mm:ss")</td>
+                                                        <td>
+                                                            <span class="badge" style="background:@DeviceDisplay.HealthColor(h.Status)">
+                                                                @DeviceDisplay.HealthName(h.Status)
+                                                            </span>
+                                                        </td>
+                                                        <td>@(h.PowerOk switch { true => "OK", false => "BRAK", null => "—" })</td>
+                                                        <td>@h.TemperatureC?.ToString("F1")</td>
+                                                        <td>@(h.LatencyMs is null ? "—" : $"{h.LatencyMs} ms")</td>
+                                                        <td>@h.ErrorCode</td>
+                                                        <td>@h.Details</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private List<IotDeviceDto>? devices;
+    private List<DeviceHealthDto>? history;
+    private int? expandedId;
+    private string? notice, error;
+    private bool live;
+
+    private HubConnection? hub;
+    private readonly CancellationTokenSource refreshCts = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+        await ConnectHubAsync();
+        _ = RefreshLoopAsync(refreshCts.Token);
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            devices = (await Api.GetDevicesAsync()).ToList();
+            error = null;
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task ToggleHistoryAsync(int deviceId)
+    {
+        if (expandedId == deviceId)
+        {
+            expandedId = null;
+            return;
+        }
+
+        expandedId = deviceId;
+        history = null;
+
+        try
+        {
+            history = (await Api.GetDeviceHealthAsync(deviceId)).ToList();
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task ConnectHubAsync()
+    {
+        hub = await HubFactory.CreateAsync();
+
+        if (hub is null)
+        {
+            error = "Brak adresu API w konfiguracji — aktualizacje na żywo wyłączone.";
+            return;
+        }
+
+        hub.On<IotDeviceDto>(ReportsHubContract.DeviceStatusChanged, device => InvokeAsync(async () =>
+        {
+            devices ??= [];
+            var index = devices.FindIndex(d => d.Id == device.Id);
+            var previousStatus = index >= 0 ? devices[index].Status : null;
+
+            if (index >= 0)
+            {
+                devices[index] = device;
+            }
+            else
+            {
+                devices.Add(device);
+            }
+
+            if (device.Status != "Online")
+            {
+                notice = $"{device.StationName}: {DeviceDisplay.TypeName(device.DeviceType)} ({device.SerialNumber}) - " +
+                         $"{DeviceDisplay.StatusName(device.Status)}{(device.LastErrorCode is null ? "" : $" [{device.LastErrorCode}]")}";
+            }
+            else if (previousStatus is not null && previousStatus != "Online")
+            {
+                notice = $"{device.StationName}: {device.SerialNumber} znowu działa.";
+            }
+
+            if (expandedId == device.Id)
+            {
+                history = (await Api.GetDeviceHealthAsync(device.Id)).ToList();
+            }
+
+            StateHasChanged();
+        }));
+
+        hub.Reconnecting += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+        hub.Reconnected += _ => InvokeAsync(async () => { live = true; await LoadAsync(); StateHasChanged(); });
+        hub.Closed += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+
+        try
+        {
+            await hub.StartAsync();
+            live = true;
+        }
+        catch (Exception ex)
+        {
+            error = $"Nie udało się włączyć aktualizacji na żywo: {ex.Message}";
+        }
+    }
+
+    private static string Ago(DateTime? utc)
+    {
+        if (utc is null)
+        {
+            return "nigdy";
+        }
+
+        var elapsed = DateTime.UtcNow - utc.Value;
+        return elapsed.TotalSeconds < 60 ? $"{elapsed.TotalSeconds:F0} s temu"
+             : elapsed.TotalMinutes < 60 ? $"{elapsed.TotalMinutes:F0} min temu"
+             : utc.Value.ToLocalTime().ToString("dd.MM HH:mm");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        refreshCts.Cancel();
+        refreshCts.Dispose();
+
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+    }
+}

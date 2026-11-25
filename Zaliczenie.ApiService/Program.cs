@@ -4,6 +4,7 @@ using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Endpoints;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
+using Zaliczenie.ApiService.Iot;
 using Zaliczenie.ApiService.Storage;
 using Zaliczenie.ApiService.Storage.Interfaces;
 using Zaliczenie.ApiService.Threats;
@@ -19,16 +20,16 @@ builder.AddNpgsqlDbContext<AppDbContext>(
     configureDbContextOptions: o => o.UseSnakeCaseNamingConvention()
 );
 
-builder.Services.AddProblemDetails();
-
-builder.Services.AddOpenApi();
-builder.Services.AddSignalR();
-
-builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
 builder.AddDroneAuth();
 
-builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+builder.Services.AddSignalR();
+builder.Services.AddMemoryCache();
 
+builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
+
+builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 builder.Services.AddSingleton<IThreatClassifier, HeuristicThreatClassifier>();
 builder.Services.AddScoped<ThreatAssessmentService>();
 builder.Services.AddSingleton<ClassificationQueue>();
@@ -36,10 +37,17 @@ builder.Services.AddSingleton<IClassificationQueue>(sp =>
     sp.GetRequiredService<ClassificationQueue>()
 );
 builder.Services.AddHostedService<ClassificationWorker>();
+builder.Services.AddSingleton<IotKeyProvider>();
+builder.Services.AddSingleton<ReplayGuard>();
+builder.Services.AddScoped<IotIngestionService>();
+builder.Services.AddHostedService<DeviceWatchdog>();
 
 var app = builder.Build();
+app.Services.GetRequiredService<IotKeyProvider>();
+
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapIotEndpoints();
 app.MapThreatEndpoints();
 
 using (var scope = app.Services.CreateScope())

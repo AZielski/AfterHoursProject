@@ -9,4 +9,5 @@ public interface IReportsHubClient
     Task ReportUpdated(PanelReportDto report);
     Task AlertRaised(AlertDto alert);
     Task AlertUpdated(AlertDto alert);
+    Task DeviceStatusChanged(IotDeviceDto device);
 }

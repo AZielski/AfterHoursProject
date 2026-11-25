@@ -72,6 +72,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddTransient<AccessTokenHandler>();
+builder.Services.AddScoped<PanelHubFactory>();
 
 builder
     .Services.AddHttpClient<DroneApiClient>(client =>

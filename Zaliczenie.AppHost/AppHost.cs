@@ -12,12 +12,39 @@ var keycloak = builder
     .WithRealmImport("./Realms");
 #pragma warning restore ASPIRECERTIFICATES001
 
+var iotMasterKey = builder.AddParameter("iot-master-key", secret: true);
+
 var apiService = builder
     .AddDotnetProject("apiservice", "../Zaliczenie.ApiService/Zaliczenie.ApiService.csproj")
     .WithReference(keycloak)
     .WithReference(db)
     .WaitFor(db)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithEnvironment("Iot__MasterKey", iotMasterKey);
+
+builder
+    .AddDotnetProject(
+        "station-srodmiescie",
+        "../Zaliczenie.BaseStation/Zaliczenie.BaseStation.csproj"
+    )
+    .WithReference(apiService)
+    .WaitFor(apiService)
+    .WithEnvironment("Iot__MasterKey", iotMasterKey)
+    .WithEnvironment("Station__Code", "WAW-SRO")
+    .WithEnvironment("Station__Name", "Warszawa Śródmieście")
+    .WithEnvironment("Station__Latitude", "52.2297")
+    .WithEnvironment("Station__Longitude", "21.0122");
+
+builder
+    .AddDotnetProject("station-mokotow", "../Zaliczenie.BaseStation/Zaliczenie.BaseStation.csproj")
+    .WithReference(apiService)
+    .WaitFor(apiService)
+    .WithEnvironment("Iot__MasterKey", iotMasterKey)
+    .WithEnvironment("Station__Code", "WAW-MOK")
+    .WithEnvironment("Station__Name", "Warszawa Mokotów")
+    .WithEnvironment("Station__Latitude", "52.1935")
+    .WithEnvironment("Station__Longitude", "21.0347")
+    .WithEnvironment("Station__FaultProbability", "0.15");
 
 var apiTunnel = builder
     .AddDevTunnel("api-tunnel")
