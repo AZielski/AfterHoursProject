@@ -197,7 +197,10 @@ public class ThreatAssessmentService(
 
         open = classification.ReportId is { } reportId
             ? open.Where(a => a.Classification.ReportId == reportId)
-            : open.Where(a => a.TrackedObjectId == classification.TrackedObjectId);
+            : open.Where(a =>
+                (a.TrackedObjectId ?? a.Classification.TrackedObjectId)
+                == classification.TrackedObjectId
+            );
         var openAlert = await open.FirstOrDefaultAsync(cancellationToken);
 
         if (classification.ThreatLevel >= ThreatScale.AlertThreshold)
@@ -207,6 +210,7 @@ public class ThreatAssessmentService(
                 var alert = new Alert
                 {
                     ClassificationId = classification.Id,
+                    TrackedObjectId = classification.TrackedObjectId,
                     ThreatLevel = classification.ThreatLevel,
                     Status = AlertStatus.New,
                 };
@@ -252,15 +256,19 @@ public class ThreatAssessmentService(
             a.AcknowledgedBy != null ? a.AcknowledgedBy.DisplayName : null,
             a.Classification.Report != null
                 ? (double?)a.Classification.Report.Latitude
-                : a.TrackedObject!.TrackPoints.OrderByDescending(p => p.ObservedAt)
+                : a.Classification.TrackedObject!.TrackPoints.OrderByDescending(p =>
+                        p.ObservedAt
+                    )
                     .Select(p => (double?)p.Latitude)
                     .FirstOrDefault(),
             a.Classification.Report != null
                 ? (double?)a.Classification.Report.Longitude
-                : a.TrackedObject!.TrackPoints.OrderByDescending(p => p.ObservedAt)
+                : a.Classification.TrackedObject!.TrackPoints.OrderByDescending(p =>
+                        p.ObservedAt
+                    )
                     .Select(p => (double?)p.Longitude)
                     .FirstOrDefault(),
-            a.TrackedObjectId
+            a.TrackedObjectId ?? a.Classification.TrackedObjectId
         ));
     }
 

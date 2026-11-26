@@ -1,14 +1,12 @@
 <AuthorizeView>
     <Authorized>
         <span class="me-3">
-            <i class="bi bi-person-circle"></i>
-            @context.User.Identity?.Name
-            <small class="text-muted">(@string.Join(", ", context.User.FindAll("roles").Select(c => c.Value)))</small>
+            <i class="bi bi-person-circle text-white">Witaj @context.User.Identity?.Name</i>
         </span>
         <form action="authentication/logout" method="post" class="d-inline">
             <AntiforgeryToken />
             <input type="hidden" name="ReturnUrl" value="/" />
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Wyloguj</button>
+            <button type="submit" class="nav-tile border-0">Wyloguj</button>
         </form>
     </Authorized>
     <NotAuthorized>

@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.SignalR.Client
 @using Zaliczenie.Contracts
+@using Zaliczenie.Web.Components.Shared
 @using Zaliczenie.Web.Exceptions
 @using Zaliczenie.Web.Others
 @inject DroneApiClient Api
@@ -13,65 +14,21 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Zgłoszenia</PageTitle>
+<div class="d-flex justify-content-center">
+    <div class="w-75">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <h1 class="h3 mb-0">Zgłoszenia mieszkańców</h1>
+            <span
+            class="badge @(live ? "bg-success" : "bg-secondary") ms-auto align-self-stretch d-flex align-items-center"
+            style="border-radius: 0px;">@(live ? "Na żywo" : "Bez aktualizacji")</span>
+            <button class="btn btn-outline-dark" @onclick="LoadAsync" disabled="@loading">Odśwież</button>
+        </div>
 
-<div class="d-flex align-items-center gap-3 mb-3">
-    <h1 class="h3 mb-0">Zgłoszenia mieszkańców</h1>
-    <span class="badge @(live ? "bg-success" : "bg-secondary")">@(live ? "● na żywo" : "○ bez aktualizacji")</span>
-    <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="LoadAsync" disabled="@loading">Odśwież</button>
-</div>
-
-@if (alerts.Count > 0)
-{
-    <div class="alert alert-danger">
-        <strong>Aktywne alerty: @alerts.Count</strong>
-        @foreach (var alert in alerts)
-        {
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                <span class="badge" style="background:@StatusDisplay.ThreatColor(alert.ThreatLevel)">
-                    Poziom @alert.ThreatLevel - @ThreatScale.Name(alert.ThreatLevel)
-                </span>
-                <span>
-                    @if (alert.TrackedObjectId is { } trackId)
-                    {
-                        <text>Obiekt śledzony nr @trackId (czujniki)</text>
-                    }
-                    else
-                    {
-                        <text>Zgłoszenie nr @alert.ReportId</text>
-                    }
-                    · @alert.CreatedAtUtc.ToLocalTime().ToString("HH:mm")
-                    · źródło: @(alert.Source == "Ai" ? "sugestia AI" : "ocena oficera")
-                    @if (alert.Status == "Acknowledged")
-                    {
-                        <text> · przyjął(a): @alert.AcknowledgedBy</text>
-                    }
-                </span>
-                <span class="ms-auto">
-                    @if (alert.TrackedObjectId is { } tid)
-                    {
-                        <button class="btn btn-sm btn-light" @onclick='() => Navigation.NavigateTo($"sytuacja?track={tid}")'>Pokaż
-                            na mapie</button>
-                        }
-                    else
-                        {
-                            <button class="btn btn-sm btn-light" @onclick="() => ShowReportAsync(alert.ReportId)">Pokaż</button>
-                        }
-                        @if (alert.Status == "New")
-                        {
-                            <button class="btn btn-sm btn-warning" @onclick="() => AcknowledgeAsync(alert.Id)">Przyjmuję</button>
-                        }
-                        <AuthorizeView Policy="@AuthPolicies.Officer" Context="officerContext">
-                            <button class="btn btn-sm btn-outline-dark"
-                                    @onclick="() => ResolveAsync(alert.Id, false)">Rozwiązany</button>
-                            <button class="btn btn-sm btn-outline-dark" @onclick="() => ResolveAsync(alert.Id, true)">Fałszywy
-                                alarm</button>
-                            </AuthorizeView>
-                        </span>
-                    </div>
-                }
-            </div>
-        }
-
+        <div class="g-3">
+            <AlertsBar Alerts="alerts" OnShow="ShowAlertAsync" OnAcknowledge="AcknowledgeAsync"
+                       OnResolve="r => ResolveAsync(r.Id, r.FalseAlarm)" />
+        </div>
+           
         @if (notice is not null)
         {
             <div class="alert alert-info py-2 d-flex">
@@ -84,12 +41,13 @@
             <div class="alert alert-danger">@error</div>
         }
 
-        <div class="row g-3">
-            <div class="col-lg-7">
+        <div class="d-flex flex-column flex-lg-row gap-3">
+            <div class="shadow-lg" style="flex: 2 1 0; min-width: 0; border-radius: 8px;">
                 <div id="@MapId" style="height: 70vh; border-radius: 8px;"></div>
             </div>
 
-            <div class="col-lg-5" style="max-height: 70vh; overflow-y: auto;">
+            <div class="shadow-lg"
+                 style="flex: 1 1 0; min-width: 0; max-height: 70vh; overflow-y: auto; border-radius: 8px;">
 
                 @if (selected is not null)
                 {
@@ -172,13 +130,14 @@
                                         }
                                     </select>
                                     <small class="text-muted d-block mb-1">@ThreatScale.Description(classifyLevel)</small>
-                                    <textarea class="form-control form-control-sm mb-1" rows="2" placeholder="Uzasadnienie oceny"
-                                              @bind="classifyJustification"></textarea>
+                                    <textarea class="form-control form-control-sm mb-1" rows="2"
+                                              placeholder="Uzasadnienie oceny" @bind="classifyJustification"></textarea>
                                     @if (classifyError is not null)
                                     {
                                         <div class="text-danger small mb-1">@classifyError</div>
                                     }
-                                    <button class="btn btn-sm btn-danger me-1" @onclick="ClassifyAsync" disabled="@classifying">
+                                    <button class="btn btn-sm btn-danger me-1" @onclick="ClassifyAsync"
+                                            disabled="@classifying">
                                         Zatwierdź ocenę
                                     </button>
                                     @if (LatestAi is not null)
@@ -240,14 +199,16 @@
                     <div class="list-group">
                         @foreach (var r in reports)
                         {
-                            <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                            <button type="button"
+                                    class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
                                     @onclick="() => SelectAsync(r)">
                                 <div class="d-flex justify-content-between gap-1">
                                     <strong>Nr @r.Id</strong>
                                     <span>
                                         <span class="badge" style="background:@StatusDisplay.ThreatColor(r.ThreatLevel)"
                                               title="@(r.ThreatSource == "Officer" ? "Ocena oficera" : "Sugestia AI")">
-                                            @(r.ThreatLevel is null ? "?" : $"Z{r.ThreatLevel}")@(r.ThreatSource == "Ai" ? "*" : "")
+                                            @(r.ThreatLevel is null ? "?" : $"Z{r.ThreatLevel}")@(r.ThreatSource == "Ai" ? "*" :
+                                            "")
                                         </span>
                                         <span class="badge"
                                               style="background:@StatusDisplay.Color(r.Status)">@StatusDisplay.Name(r.Status)</span>
@@ -257,12 +218,17 @@
                             </button>
                         }
                     </div>
-                    <small class="text-muted">Z0-Z4: poziom zagrożenia · * = sugestia AI, jeszcze niezatwierdzona przez
-                        oficera</small>
+                    <div class="p-2 text-center">
+                        <small class="text-muted">Z0-Z4: poziom zagrożenia '*' przy poziomie oznacza, że
+                            jest to sugestia AI, jeszcze
+                            niezatwierdzona przez
+                            oficera.</small>
+                        </div>
                     }
                 </div>
             </div>
-
+        </div>
+    </div>
 @code {
     private const string MapId = "reports-map";
 
@@ -482,7 +448,17 @@
         }
     }
 
-    // ---------------- Na żywo (SignalR) ----------------
+    private async Task ShowAlertAsync(AlertDto alert)
+    {
+        if (alert.TrackedObjectId is { } trackId)
+        {
+            Navigation.NavigateTo($"sytuacja?track={trackId}");
+        }
+        else
+        {
+            await ShowReportAsync(alert.ReportId);
+        }
+    }
 
     private async Task ConnectHubAsync()
     {
@@ -605,7 +581,9 @@
     public async ValueTask DisposeAsync()
     {
         if (hub is not null)
+        {
             await hub.DisposeAsync();
+        }
 
         if (mapModule is not null)
         {

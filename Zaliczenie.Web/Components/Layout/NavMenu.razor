@@ -2,55 +2,31 @@
 
 <div class="bg-dark">
     <nav class="d-flex flex-row justify-content-between">
-        <div class="flex-row d-flex">
-            <AuthorizeView Policy="@AuthPolicies.Officer">
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="events">
-                        <span class="bi bi-list-nested" aria-hidden="true"></span> Zdarzenia
-                    </NavLink>
-                </div>
-            </AuthorizeView>
-
-            <AuthorizeView Policy="@AuthPolicies.Officer">
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="classification">
-                        <span class="bi bi-plus-square-fill" aria-hidden="true"></span> Klasyfikacja
-                    </NavLink>
-                </div>
-            </AuthorizeView>
-
-            <AuthorizeView Policy="@AuthPolicies.Admin">
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="users">
-                        <span class="bi bi-plus-square-fill" aria-hidden="true"></span> Użytkownicy
-                    </NavLink>
-                </div>
-            </AuthorizeView>
-
+        <div class="d-flex flex-row">
             <AuthorizeView Policy="@AuthPolicies.Panel">
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="sytuacja">Sytuacja powietrzna</NavLink>
-                </div>
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="" Match="NavLinkMatch.All">
-                        <span class="bi bi-house-door-fill" aria-hidden="true"></span> Dashboard
-                    </NavLink>
-                </div>
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="urzadzenia">Urządzenia IoT</NavLink>
-                </div>
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="zgloszenia">Zgłoszenia</NavLink>
-                </div>
-                <div class="nav-item p-3">
-                    <NavLink class="nav-link px-2" href="whoami">
-                        <span class="bi bi-plus-square-fill" aria-hidden="true"></span> Moje dane
-                    </NavLink>
-                </div>
+                <span class="nav-tile fw-bold">Panel:</span>
+                <NavLink class="nav-tile" href="" Match="NavLinkMatch.All">
+                    <span class="bi bi-house-door-fill me-1" aria-hidden="true"></span> Dashboard
+                </NavLink>
+                <NavLink class="nav-tile nav-link" href="sytuacja">Sytuacja powietrzna</NavLink>
+                <NavLink class="nav-tile nav-link" href="urzadzenia">Urządzenia IoT</NavLink>
+                <NavLink class="nav-tile nav-link" href="zgloszenia">Zgłoszenia</NavLink>
+                <NavLink class="nav-tile nav-link" href="whoami">Moje dane</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@AuthPolicies.Officer">
+                <span class="nav-tile fw-bold">Oficer:</span>
+                <NavLink class="nav-tile" href="classification">
+                    <span class="bi bi-plus-square-fill me-1" aria-hidden="true"></span> Klasyfikacja
+                </NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@AuthPolicies.Admin">
+                <span class="nav-tile fw-bold">Admin:</span>
+                <NavLink class="nav-tile" href="users">
+                    <span class="bi bi-plus-square-fill me-1" aria-hidden="true"></span> Użytkownicy
+                </NavLink>
             </AuthorizeView>
         </div>
-
-        <div class="nav-item p-3">
+        <div class="d-flex align-items-center px-3 text-white">
             <LoginDisplay />
         </div>
     </nav>

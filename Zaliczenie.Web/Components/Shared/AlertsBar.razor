@@ -1,0 +1,77 @@
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Others
+
+@if (Alerts.Count > 0)
+{
+    var ordered = Alerts.OrderByDescending(a => a.CreatedAtUtc).ToList();
+    var visible = expanded ? ordered : ordered.Take(1);
+    var unacknowledged = Alerts.Count(a => a.Status == "New");
+
+    <div class="alert alert-danger py-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <strong>Aktywne alerty: @Alerts.Count</strong>
+            @if (unacknowledged > 0)
+            {
+                <span class="badge bg-warning text-dark" style="border-radius: 0px;">Nieprzyjęte: @unacknowledged</span>
+            }
+            @if (Alerts.Count > 1)
+            {
+                <p class="btn btn-sm btn-link text-danger ms-auto p-0" aria-expanded="@expanded"
+                   @onclick="() => expanded = !expanded">
+                    @(expanded ? "Zwiń" : $"Pokaż wszystkie (+{Alerts.Count - 1})")
+                </p>
+            }
+        </div>
+
+        <div style="@(expanded ? "max-height: 10vh; overflow-y: auto;" : "")">
+            @foreach (var alert in visible)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <span class="badge"
+                          style="min-width: 100px; border-radius: 0px; background:@StatusDisplay.ThreatColor(alert.ThreatLevel)">
+                        @ThreatScale.Name(alert.ThreatLevel)
+                    </span>
+                    <span>
+                        @if (alert.TrackedObjectId is { } trackId)
+                        {
+                            <text>Obiekt śledzony nr @trackId (czujniki)</text>
+                        }
+                        else
+                        {
+                            <text>Zgłoszenie nr @alert.ReportId</text>
+                        }
+                        | @alert.CreatedAtUtc.ToLocalTime().ToString("HH:mm")
+                        | Źródło: @(alert.Source == "Ai" ? "sugestia AI" : "ocena oficera")
+                        @if (alert.Status == "Acknowledged")
+                        {
+                            <text> | przyjął(a): @alert.AcknowledgedBy</text>
+                        }
+                    </span>
+                    <span class="d-flex ms-auto gap-2 px-2">
+                        <button class="btn btn-sm btn-light" @onclick="() => OnShow.InvokeAsync(alert)">Pokaż</button>
+                        @if (alert.Status == "New")
+                        {
+                            <button class="btn btn-sm btn-warning"
+                                    @onclick="() => OnAcknowledge.InvokeAsync(alert.Id)">Przyjmuję</button>
+                        }
+                        <AuthorizeView Policy="@AuthPolicies.Officer" Context="officerContext">
+                            <button class="btn btn-sm btn-outline-dark"
+                                    @onclick="() => OnResolve.InvokeAsync((alert.Id, false))">Rozwiązany</button>
+                            <button class="btn btn-sm btn-outline-dark"
+                                    @onclick="() => OnResolve.InvokeAsync((alert.Id, true))">Fałszywy alarm</button>
+                        </AuthorizeView>
+                    </span>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AlertDto> Alerts { get; set; } = [];
+    [Parameter] public EventCallback<AlertDto> OnShow { get; set; }
+    [Parameter] public EventCallback<long> OnAcknowledge { get; set; }
+    [Parameter] public EventCallback<(long Id, bool FalseAlarm)> OnResolve { get; set; }
+    private bool expanded;
+}
