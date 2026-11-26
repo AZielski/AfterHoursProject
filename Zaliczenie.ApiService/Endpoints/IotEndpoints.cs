@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Iot;
+using Zaliczenie.ApiService.Threats;
 using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Endpoints;
@@ -34,6 +36,46 @@ public static class IotEndpoints
         );
 
         panel.MapGet("/devices/{id:int}/health", GetHealthAsync);
+
+        panel.MapGet(
+            "/stations",
+            async (AppDbContext db, CancellationToken ct) =>
+                TypedResults.Ok(
+                    await db
+                        .BaseStations.OrderBy(s => s.Code)
+                        .Select(s => new StationDto(
+                            s.Code,
+                            s.Name,
+                            s.Latitude,
+                            s.Longitude,
+                            s.Devices.Count,
+                            s.Devices.Count(d => d.Status == DeviceStatus.Online)
+                        ))
+                        .ToListAsync(ct)
+                )
+        );
+
+        panel.MapGet(
+            "/tracks",
+            async (int? minutes, AppDbContext db, CancellationToken ct) =>
+            {
+                var since = DateTime.UtcNow.AddMinutes(-Math.Clamp(minutes ?? 30, 1, 24 * 60));
+                return TypedResults.Ok(
+                    await TrackQueries.LoadAsync(
+                        db.TrackedObjects.Where(t => t.LastSeenAt >= since)
+                            .OrderByDescending(t => t.LastSeenAt)
+                            .Take(50),
+                        ct
+                    )
+                );
+            }
+        );
+
+        panel.MapGet(
+            "/tracks/{id:long}/classifications",
+            async (long id, ThreatAssessmentService threats, CancellationToken ct) =>
+                TypedResults.Ok(await threats.TrackClassificationsQuery(id).ToListAsync(ct))
+        );
 
         return app;
     }

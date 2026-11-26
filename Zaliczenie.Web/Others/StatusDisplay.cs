@@ -36,4 +36,13 @@ public static class StatusDisplay
             4 => "#7F1D1D",
             _ => "#9CA3AF",
         };
+
+    public static string ObjectTypeName(string? type) =>
+        type switch
+        {
+            "multirotor" => "dron wielowirnikowy",
+            "bird" => "ptak",
+            "not_drone" => "obiekt niebędący dronem",
+            _ => "nieznany",
+        };
 }

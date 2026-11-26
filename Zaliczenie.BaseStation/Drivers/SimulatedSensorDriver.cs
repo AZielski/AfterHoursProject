@@ -1,12 +1,19 @@
 using System.Diagnostics;
+using Zaliczenie.BaseStation.Drivers.Data;
 using Zaliczenie.BaseStation.Drivers.Interfaces;
+using Zaliczenie.BaseStation.Simulation.Data;
 using Zaliczenie.Contracts;
 
 namespace Zaliczenie.BaseStation.Drivers;
 
-public abstract class SimulatedSensorDriver(string serialNumber, FaultSimulator faults)
-    : ISensorDriver
+public abstract class SimulatedSensorDriver(
+    string serialNumber,
+    FaultSimulator faults,
+    SensorContext context
+) : ISensorDriver
 {
+    protected SensorContext Context { get; } = context;
+
     private double temperature = 25 + Random.Shared.NextDouble() * 10;
 
     public string SerialNumber { get; } = serialNumber;
@@ -84,5 +91,48 @@ public abstract class SimulatedSensorDriver(string serialNumber, FaultSimulator 
         var bytes = new byte[length];
         Random.Shared.NextBytes(bytes);
         return bytes;
+    }
+
+    protected IEnumerable<(SimTarget Target, double DistanceM, double BearingDeg)> TargetsInRange(
+        DateTime atUtc,
+        double rangeM
+    )
+    {
+        var s = Context.Station;
+
+        foreach (var target in Context.Scenario.TargetsAt(atUtc))
+        {
+            var ground = GeoMath.DistanceM(
+                s.Latitude,
+                s.Longitude,
+                target.Latitude,
+                target.Longitude
+            );
+
+            var slant = Math.Sqrt(ground * ground + target.AltitudeM * target.AltitudeM);
+
+            if (slant <= rangeM)
+            {
+                yield return (
+                    target,
+                    slant,
+                    GeoMath.BearingDeg(s.Latitude, s.Longitude, target.Latitude, target.Longitude)
+                );
+            }
+        }
+    }
+
+    protected static double Noise(double amplitude)
+    {
+        return (Random.Shared.NextDouble() * 2 - 1) * amplitude;
+    }
+
+    private static readonly TimeZoneInfo PolandTime = TimeZoneInfo.FindSystemTimeZoneById(
+        "Europe/Warsaw"
+    );
+
+    protected static bool IsDaylight(DateTime utc)
+    {
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, PolandTime).Hour is >= 6 and < 20;
     }
 }

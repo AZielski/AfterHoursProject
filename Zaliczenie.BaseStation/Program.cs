@@ -1,5 +1,6 @@
 using Zaliczenie.BaseStation;
 using Zaliczenie.BaseStation.Drivers;
+using Zaliczenie.BaseStation.Simulation;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -12,10 +13,12 @@ var secret =
     ?? throw new InvalidOperationException(
         "Brak Iot:MasterKey — ustaw parametr iot-master-key w AppHost."
     );
-builder.Services.AddSingleton(new StationKeys(secret));
 
+builder.Services.AddSingleton(new StationKeys(secret));
 builder.Services.AddSingleton<FaultSimulator>();
 builder.Services.AddSingleton<DriverRegistry>();
+builder.Services.AddSingleton<FlightScenario>();
+
 builder.Services.AddHttpClient<IotUplinkClient>(client =>
     client.BaseAddress = new Uri("https+http://apiservice")
 );

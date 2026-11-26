@@ -1,0 +1,366 @@
+@page "/sytuacja"
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.SignalR.Client
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Exceptions
+@using Zaliczenie.Web.Others
+@rendermode InteractiveServer
+@inject DroneApiClient Api
+@inject PanelHubFactory HubFactory
+@inject IJSRuntime JS
+
+<PageTitle>Sytuacja powietrzna</PageTitle>
+
+<div class="d-flex align-items-center gap-3 mb-3">
+    <h1 class="h3 mb-0">Sytuacja powietrzna</h1>
+    <span class="badge @(live ? "bg-success" : "bg-secondary")">@(live ? "● na żywo" : "○ bez aktualizacji")</span>
+    <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="LoadAsync">Odśwież</button>
+</div>
+
+@if (notice is not null)
+{
+    <div class="alert alert-warning py-2 d-flex">
+        <span>@notice</span>
+        <button class="btn-close ms-auto" @onclick="() => notice = null"></button>
+    </div>
+}
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div id="@MapId" style="height: 72vh; border-radius: 8px;"></div>
+        <small class="text-muted">
+            Przerywane okręgi: zasięg radarów (3 km). Kolor trasy: poziom zagrożenia. Linia przerywana: obiekt utracony.
+        </small>
+    </div>
+
+    <div class="col-lg-4" style="max-height: 72vh; overflow-y: auto;">
+
+        @if (stations is not null)
+        {
+            <div class="mb-3">
+                @foreach (var s in stations)
+                {
+                    <span class="badge me-1 @(s.DevicesOk == s.DevicesTotal ? "bg-success" : "bg-danger")">
+                        @s.Code: @s.DevicesOk/@s.DevicesTotal sprawnych
+                    </span>
+                }
+            </div>
+        }
+
+        @if (selected is not null)
+        {
+            <div class="card mb-3 border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <h5 class="card-title">Obiekt nr @selected.Id</h5>
+                        <button class="btn-close" @onclick="() => selected = null"></button>
+                    </div>
+                    <div class="mb-2">
+                        <span class="badge" style="background:@StatusDisplay.ThreatColor(selected.ThreatLevel)">
+                            @(selected.ThreatLevel is { } lvl ? $"{lvl} - {ThreatScale.Name(lvl)}" : "nieocenione")
+                        </span>
+                        <span class="badge @(selected.Status == "Active" ? "bg-primary" : "bg-secondary")">
+                            @(selected.Status == "Active" ? "śledzony" : "utracony")
+                        </span>
+                    </div>
+                    <table class="table table-sm small mb-2">
+                        <tr>
+                            <th>Typ</th>
+                            <td>@StatusDisplay.ObjectTypeName(selected.ObjectType)</td>
+                        </tr>
+                        <tr>
+                            <th>Wysokość</th>
+                            <td>@selected.AltitudeM?.ToString("F0") m</td>
+                        </tr>
+                        <tr>
+                            <th>Prędkość</th>
+                            <td>@selected.SpeedMps?.ToString("F1") m/s</td>
+                        </tr>
+                        <tr>
+                            <th>Kurs</th>
+                            <td>@selected.HeadingDeg?.ToString("F0")°</td>
+                        </tr>
+                        <tr>
+                            <th>Widziany przez</th>
+                            <td>@string.Join(", ", selected.StationCodes)</td>
+                        </tr>
+                        <tr>
+                            <th>Czas</th>
+                            <td>@selected.FirstSeenAtUtc.ToLocalTime().ToString("HH:mm:ss") -
+                                @selected.LastSeenAtUtc.ToLocalTime().ToString("HH:mm:ss") (@selected.PointCount pkt)</td>
+                            </tr>
+                        </table>
+
+                        <h6>Ocena AI (fuzja czujników)</h6>
+                        @if (classifications is null)
+                        {
+                            <small class="text-muted">Ładowanie…</small>
+                        }
+                        else if (classifications.Count == 0)
+                        {
+                            <small class="text-muted">Brak oceny — ocena po 5 punktach trasy (ok. 10 s).</small>
+                        }
+                        else
+                        {
+                            @foreach (var c in classifications)
+                            {
+                                <div class="border rounded p-2 mb-2 bg-light">
+                                    <div class="d-flex justify-content-between flex-wrap gap-1">
+                                        <span class="badge" style="background:@StatusDisplay.ThreatColor(c.ThreatLevel)">
+                                            @c.ThreatLevel - @ThreatScale.Name(c.ThreatLevel)
+                                        </span>
+                                        <small class="text-muted">
+                                            pewność @c.Confidence?.ToString("P0") · @c.CreatedAtUtc.ToLocalTime().ToString("HH:mm:ss")
+                                        </small>
+                                    </div>
+                                    <small>@c.Justification</small>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+
+            <h6>Obiekty (ostatnie 30 min)</h6>
+            @if (tracks.Count == 0)
+            {
+                <p class="text-muted small">Brak obiektów. Pierwszy przelot ok. 20 s po starcie stacji.</p>
+            }
+            <div class="list-group">
+                @foreach (var t in tracks.OrderByDescending(t => t.Status == "Active").ThenByDescending(t =>
+                t.LastSeenAtUtc))
+                {
+                    <button type="button" class="list-group-item list-group-item-action @(selected?.Id == t.Id ? "active" : "")"
+                            @onclick="() => SelectAsync(t.Id, focus: true)">
+                        <div class="d-flex justify-content-between">
+                            <strong>Nr @t.Id</strong>
+                            <span>
+                                <span class="badge" style="background:@StatusDisplay.ThreatColor(t.ThreatLevel)">
+                                    @(t.ThreatLevel is null ? "?" : $"Z{t.ThreatLevel}")
+                                </span>
+                                <span class="badge @(t.Status == "Active" ? "bg-primary" : "bg-secondary")">
+                                    @(t.Status == "Active" ? "śledzony" : "utracony")
+                                </span>
+                            </span>
+                        </div>
+                        <small>
+                            @StatusDisplay.ObjectTypeName(t.ObjectType) · @t.SpeedMps?.ToString("F0") m/s ·
+                            @t.AltitudeM?.ToString("F0") m · @string.Join("+", t.StationCodes)
+                        </small>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+@code {
+    private const string MapId = "situation-map";
+    private const double RadarRangeM = 3000;
+
+    [SupplyParameterFromQuery(Name = "track")]
+    public long? InitialTrackId { get; set; }
+
+    private List<StationDto>? stations;
+    private List<TrackDto> tracks = [];
+    private TrackDto? selected;
+    private List<ClassificationDto>? classifications;
+    private string? notice, error;
+    private bool live, mapReady;
+
+    private HubConnection? hub;
+    private IJSObjectReference? mapModule;
+    private DotNetObjectReference<Situation>? selfRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        selfRef = DotNetObjectReference.Create(this);
+        mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
+        await mapModule.InvokeVoidAsync("initMap", MapId, 52.2116, 21.0230, 12);
+        mapReady = true;
+
+        await LoadAsync();
+        await ConnectHubAsync();
+
+        if (InitialTrackId is { } trackId) // przejście z alertu: /sytuacja?track=12
+            await SelectAsync(trackId, focus: true);
+
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            stations = (await Api.GetStationsAsync()).ToList();
+            tracks = (await Api.GetTracksAsync(30)).ToList();
+            error = null;
+
+            if (mapReady)
+            {
+                foreach (var s in stations)
+                {
+                    await mapModule!.InvokeVoidAsync("addStation", MapId, new
+                    {
+                        lat = s.Latitude,
+                        lng = s.Longitude,
+                        rangeM = RadarRangeM,
+                        color = s.DevicesOk == s.DevicesTotal ? "#16A34A" : "#DC2626",
+                        popup = $"{s.Name} ({s.Code})\nSprawne urządzenia: {s.DevicesOk}/{s.DevicesTotal}",
+                    });
+                }
+
+                foreach (var t in tracks)
+                    await DrawTrackAsync(t);
+            }
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task SelectAsync(long trackId, bool focus)
+    {
+        selected = tracks.FirstOrDefault(t => t.Id == trackId);
+
+        if (selected is null)
+        {
+            return;
+        }
+
+        if (focus)
+        {
+            await mapModule!.InvokeVoidAsync("focusTrack", MapId, trackId);
+        }
+
+        classifications = null;
+
+        try
+        {
+            classifications = (await Api.GetTrackClassificationsAsync(trackId)).ToList();
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+            classifications = [];
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnTrackClicked(long id)
+    {
+        await SelectAsync(id, focus: false);
+        StateHasChanged();
+    }
+
+    private async Task ConnectHubAsync()
+    {
+        hub = await HubFactory.CreateAsync();
+
+        if (hub is null)
+        {
+            error = "Brak adresu API w konfiguracji — aktualizacje na żywo wyłączone.";
+            return;
+        }
+
+        hub.On<TrackDto>(ReportsHubContract.TrackUpdated, track => InvokeAsync(async () =>
+        {
+            var index = tracks.FindIndex(t => t.Id == track.Id);
+            var previousLevel = index >= 0 ? tracks[index].ThreatLevel : null;
+
+            if (index >= 0)
+            {
+                tracks[index] = track;
+            }
+            else
+            {
+                tracks.Add(track);
+            }
+
+            await DrawTrackAsync(track);
+
+            if (track.ThreatLevel != previousLevel && track.ThreatLevel is { } level)
+            {
+                notice = $"Obiekt nr {track.Id}: {StatusDisplay.ObjectTypeName(track.ObjectType)}, " +
+                         $"ocena AI — poziom {level} ({ThreatScale.Name(level)}).";
+            }
+
+            if (selected?.Id == track.Id)
+            {
+                selected = track;
+
+                if (track.ThreatLevel != previousLevel)
+                {
+                    classifications = (await Api.GetTrackClassificationsAsync(track.Id)).ToList();
+                }
+            }
+
+            StateHasChanged();
+        }));
+
+        hub.On<AlertDto>(ReportsHubContract.AlertRaised, alert => InvokeAsync(() =>
+        {
+            if (alert.TrackedObjectId is { } trackId)
+            {
+                notice = $"ALERT: obiekt nr {trackId}, poziom zagrożenia {alert.ThreatLevel} - {ThreatScale.Name(alert.ThreatLevel)}.";
+                StateHasChanged();
+            }
+        }));
+
+        hub.Reconnecting += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+        hub.Reconnected += _ => InvokeAsync(async () => { live = true; await LoadAsync(); StateHasChanged(); });
+        hub.Closed += _ => InvokeAsync(() => { live = false; StateHasChanged(); });
+
+        try
+        {
+            await hub.StartAsync();
+            live = true;
+        }
+        catch (Exception ex)
+        {
+            error = $"Nie udało się włączyć aktualizacji na żywo: {ex.Message}";
+        }
+    }
+
+    private Task DrawTrackAsync(TrackDto t) =>
+        mapModule!.InvokeVoidAsync("upsertTrack", MapId, new
+        {
+            id = t.Id,
+            path = t.Path,
+            heading = t.HeadingDeg,
+            active = t.Status == "Active",
+            color = StatusDisplay.ThreatColor(t.ThreatLevel),
+            popup = $"Obiekt nr {t.Id} · {StatusDisplay.ObjectTypeName(t.ObjectType)}\n" +
+                    $"Zagrożenie: {(t.ThreatLevel is { } l ? $"{l} – {ThreatScale.Name(l)}" : "nieocenione")}\n" +
+                    $"{t.AltitudeM:F0} m · {t.SpeedMps:F1} m/s · kurs {t.HeadingDeg:F0}°",
+        }, selfRef).AsTask();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+
+        if (mapModule is not null)
+        {
+            try
+            {
+                await mapModule.InvokeVoidAsync("disposeMap", MapId);
+                await mapModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        selfRef?.Dispose();
+    }
+}

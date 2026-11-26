@@ -33,7 +33,8 @@ builder
     .WithEnvironment("Station__Code", "WAW-SRO")
     .WithEnvironment("Station__Name", "Warszawa Śródmieście")
     .WithEnvironment("Station__Latitude", "52.2297")
-    .WithEnvironment("Station__Longitude", "21.0122");
+    .WithEnvironment("Station__Longitude", "21.0122")
+    .WithEnvironment("Station__FlightIntervalSeconds", "90");
 
 builder
     .AddDotnetProject("station-mokotow", "../Zaliczenie.BaseStation/Zaliczenie.BaseStation.csproj")

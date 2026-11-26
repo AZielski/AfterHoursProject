@@ -161,4 +161,34 @@ public class DroneApiClient(HttpClient httpClient)
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<List<DeviceHealthDto>>(ct) ?? [];
     }
+
+    public async Task<IReadOnlyList<StationDto>> GetStationsAsync(CancellationToken ct = default)
+    {
+        using var response = await httpClient.GetAsync("/panel/iot/stations", ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<List<StationDto>>(ct) ?? [];
+    }
+
+    public async Task<IReadOnlyList<TrackDto>> GetTracksAsync(
+        int minutes = 30,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.GetAsync($"/panel/iot/tracks?minutes={minutes}", ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<List<TrackDto>>(ct) ?? [];
+    }
+
+    public async Task<IReadOnlyList<ClassificationDto>> GetTrackClassificationsAsync(
+        long trackId,
+        CancellationToken ct = default
+    )
+    {
+        using var response = await httpClient.GetAsync(
+            $"/panel/iot/tracks/{trackId}/classifications",
+            ct
+        );
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(ct) ?? [];
+    }
 }

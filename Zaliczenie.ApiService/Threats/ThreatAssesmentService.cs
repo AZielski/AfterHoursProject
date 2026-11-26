@@ -6,6 +6,8 @@ using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
+using Zaliczenie.ApiService.Iot;
+using Zaliczenie.ApiService.Threats.Data;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -15,7 +17,8 @@ public class ThreatAssessmentService(
     AppDbContext db,
     IThreatClassifier classifier,
     IHubContext<ReportsHub, IReportsHubClient> hub,
-    ILogger<ThreatAssessmentService> logger
+    ILogger<ThreatAssessmentService> logger,
+    TrackingService tracking
 )
 {
     public async Task RunAiAssessmentAsync(long reportId, CancellationToken cancellationToken)
@@ -64,13 +67,25 @@ public class ThreatAssessmentService(
             cancellationToken
         );
 
+        var confirmedBySensors = await db.TrackPoints.AnyAsync(
+            p =>
+                p.ObservedAt >= report.ReportedAt.AddMinutes(-5)
+                && p.ObservedAt <= report.ReportedAt.AddMinutes(5)
+                && p.Latitude >= report.Latitude - latDelta
+                && p.Latitude <= report.Latitude + latDelta
+                && p.Longitude >= report.Longitude - lonDelta
+                && p.Longitude <= report.Longitude + lonDelta,
+            cancellationToken
+        );
+
         var suggestion = await classifier.ClassifyAsync(
             new ThreatInput(
                 report.Description,
                 report.ReportedAt,
                 report.HasVideo,
                 ReadMockFlag(report.DeviceInfo),
-                witnesses
+                witnesses,
+                confirmedBySensors
             ),
             cancellationToken
         );
@@ -174,12 +189,14 @@ public class ThreatAssessmentService(
         CancellationToken cancellationToken
     )
     {
-        var openAlert = await db
-            .Alerts.Where(a =>
-                a.Classification.ReportId == classification.ReportId
-                && (a.Status == AlertStatus.New || a.Status == AlertStatus.Acknowledged)
-            )
-            .FirstOrDefaultAsync(cancellationToken);
+        var open = db.Alerts.Where(a =>
+            a.Status == AlertStatus.New || a.Status == AlertStatus.Acknowledged
+        );
+
+        open = classification.ReportId is { } reportId
+            ? open.Where(a => a.Classification.ReportId == reportId)
+            : open.Where(a => a.TrackedObjectId == classification.TrackedObjectId);
+        var openAlert = await open.FirstOrDefaultAsync(cancellationToken);
 
         if (classification.ThreatLevel >= ThreatScale.AlertThreshold)
         {
@@ -221,8 +238,9 @@ public class ThreatAssessmentService(
         }
     }
 
-    public IQueryable<AlertDto> AlertsQuery(IQueryable<Alert> alerts) =>
-        alerts.Select(a => new AlertDto(
+    public IQueryable<AlertDto> AlertsQuery(IQueryable<Alert> alerts)
+    {
+        return alerts.Select(a => new AlertDto(
             a.Id,
             a.Classification.ReportId,
             a.ThreatLevel,
@@ -230,19 +248,34 @@ public class ThreatAssessmentService(
             a.CreatedAt,
             a.Classification.Source.ToString(),
             a.AcknowledgedBy != null ? a.AcknowledgedBy.DisplayName : null,
-            a.Classification.Report != null ? a.Classification.Report.Latitude : null,
-            a.Classification.Report != null ? a.Classification.Report.Longitude : null
+            a.Classification.Report != null
+                ? (double?)a.Classification.Report.Latitude
+                : a.TrackedObject!.TrackPoints.OrderByDescending(p => p.ObservedAt)
+                    .Select(p => (double?)p.Latitude)
+                    .FirstOrDefault(),
+            a.Classification.Report != null
+                ? (double?)a.Classification.Report.Longitude
+                : a.TrackedObject!.TrackPoints.OrderByDescending(p => p.ObservedAt)
+                    .Select(p => (double?)p.Longitude)
+                    .FirstOrDefault(),
+            a.TrackedObjectId
         ));
+    }
 
     public async Task NotifyAlertAsync(long alertId, bool raised)
     {
         try
         {
             var dto = await AlertsQuery(db.Alerts.Where(a => a.Id == alertId)).SingleAsync();
+
             if (raised)
+            {
                 await hub.Clients.All.AlertRaised(dto);
+            }
             else
+            {
                 await hub.Clients.All.AlertUpdated(dto);
+            }
         }
         catch (Exception ex)
         {
@@ -276,7 +309,10 @@ public class ThreatAssessmentService(
     private static bool ReadMockFlag(string? deviceInfo)
     {
         if (string.IsNullOrEmpty(deviceInfo))
+        {
             return false;
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(deviceInfo);
@@ -286,6 +322,183 @@ public class ThreatAssessmentService(
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    public async Task RunTrackAssessmentAsync(long trackId, CancellationToken cancellationToken)
+    {
+        var points = await db
+            .TrackPoints.Where(p => p.TrackedObjectId == trackId && p.Detection != null)
+            .OrderBy(p => p.ObservedAt)
+            .Select(p => new
+            {
+                p.ObservedAt,
+                p.Latitude,
+                p.Longitude,
+                p.AltitudeM,
+                p.SpeedMps,
+                StationId = p.Detection!.Device.BaseStationId,
+            })
+            .ToListAsync(cancellationToken);
+
+        if (points.Count < 3)
+        {
+            return;
+        }
+
+        var stationIds = points.Select(p => p.StationId).Distinct().ToList();
+        var stations = await db
+            .BaseStations.Where(s => stationIds.Contains(s.Id))
+            .Select(s => new
+            {
+                s.Id,
+                s.Latitude,
+                s.Longitude,
+            })
+            .ToListAsync(cancellationToken);
+
+        var from = points[0].ObservedAt.AddSeconds(-5);
+        var to = points[^1].ObservedAt.AddSeconds(5);
+        var otherDetections = await db
+            .SensorDetections.Where(d =>
+                stationIds.Contains(d.Device.BaseStationId)
+                && d.Device.DeviceType != IotDeviceType.Radar
+                && d.DetectedAt >= from
+                && d.DetectedAt <= to
+            )
+            .Select(d => new
+            {
+                d.DetectedAt,
+                d.BearingDeg,
+                d.Raw,
+                d.Device.BaseStationId,
+            })
+            .ToListAsync(cancellationToken);
+
+        int acoustic = 0,
+            visual = 0,
+            thermal = 0,
+            bird = 0;
+
+        foreach (var d in otherDetections)
+        {
+            if (d.BearingDeg is not { } bearing)
+            {
+                continue;
+            }
+
+            var station = stations.First(s => s.Id == d.BaseStationId);
+            var nearest = points.MinBy(p => Math.Abs((p.ObservedAt - d.DetectedAt).TotalSeconds))!;
+            var expected = GeoMath.BearingDeg(
+                station.Latitude,
+                station.Longitude,
+                nearest.Latitude,
+                nearest.Longitude
+            );
+
+            if (GeoMath.AngleDifference(expected, bearing) > 15)
+            {
+                continue;
+            }
+
+            switch (ReadLabel(d.Raw))
+            {
+                case "drone_acoustic":
+                    acoustic++;
+                    break;
+                case "drone_visual":
+                    visual++;
+                    break;
+                case "thermal_drone":
+                    thermal++;
+                    break;
+                case "bird_visual" or "thermal_bird":
+                    bird++;
+                    break;
+            }
+        }
+
+        var minDistance = points.Min(p =>
+            stations.Min(s => GeoMath.DistanceM(s.Latitude, s.Longitude, p.Latitude, p.Longitude))
+        );
+
+        var suggestion = await classifier.ClassifyTrackAsync(
+            new TrackThreatInput(
+                points[0].ObservedAt,
+                points.Average(p => p.SpeedMps ?? 0),
+                points.Max(p => p.AltitudeM ?? 0),
+                minDistance,
+                stationIds.Count,
+                acoustic,
+                visual,
+                thermal,
+                bird
+            ),
+            cancellationToken
+        );
+
+        var classification = new Classification
+        {
+            TrackedObjectId = trackId,
+            ThreatLevel = (short)suggestion.Level,
+            ObjectType = suggestion.ObjectType,
+            Source = ClassificationSource.Ai,
+            AiModelName = suggestion.ModelName,
+            AiModelVersion = suggestion.ModelVersion,
+            Confidence = (float)suggestion.Confidence,
+            Justification = string.Join(" ", suggestion.Reasons),
+        };
+        db.Classifications.Add(classification);
+
+        var track = await db.TrackedObjects.SingleAsync(t => t.Id == trackId, cancellationToken);
+        track.CurrentThreatLevel = (short)suggestion.Level;
+        track.ObjectType = suggestion.ObjectType;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation(
+            "Klasyfikacja AI trasy {Id}: {Type}, poziom {Level} (pewność {Confidence:P0})",
+            trackId,
+            suggestion.ObjectType,
+            suggestion.Level,
+            suggestion.Confidence
+        );
+
+        await UpdateAlertsAsync(classification, actorId: null, cancellationToken);
+        await tracking.NotifyTrackAsync(trackId);
+    }
+
+    public IQueryable<ClassificationDto> TrackClassificationsQuery(long trackId) =>
+        db
+            .Classifications.Where(c => c.TrackedObjectId == trackId)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ClassificationDto(
+                c.Id,
+                c.ThreatLevel,
+                c.ObjectType,
+                c.Source.ToString(),
+                c.Confidence,
+                c.AiModelName,
+                c.Officer != null ? c.Officer.DisplayName : null,
+                c.BasedOnAiId,
+                c.Justification,
+                c.CreatedAt
+            ));
+
+    private static string? ReadLabel(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            return doc.RootElement.TryGetProperty("Label", out var label)
+                ? label.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }

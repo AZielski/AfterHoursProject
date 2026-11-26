@@ -73,6 +73,60 @@ export function disposeMap(elementId) {
     maps[elementId]?.remove();
     delete maps[elementId];
     delete reportMarkers[elementId];
+    delete trackLayers[elementId];
+}
+
+const trackLayers = {};
+
+export function addStation(elementId, s) {
+    const map = maps[elementId];
+    if (!map) return;
+    L.circle([s.lat, s.lng], { radius: s.rangeM, color: '#2563EB', weight: 1, dashArray: '4 6', fill: false }).addTo(map);
+    L.circleMarker([s.lat, s.lng], { radius: 7, color: '#1E3A8A', fillColor: s.color, fillOpacity: 1, weight: 2 })
+        .bindPopup(textPopup(s.popup))
+        .addTo(map);
+}
+
+export function upsertTrack(elementId, t, dotNetRef) {
+    const map = maps[elementId];
+    if (!map || t.path.length === 0) return;
+
+    trackLayers[elementId] ??= new Map();
+    const style = { color: t.color, weight: 3, opacity: t.active ? 0.9 : 0.35, dashArray: t.active ? null : '6 6' };
+    const icon = arrowIcon(t.heading ?? 0, t.color, t.active);
+    const head = t.path[t.path.length - 1];
+    const entry = trackLayers[elementId].get(t.id);
+
+    if (!entry) {
+        const line = L.polyline(t.path, style).addTo(map);
+        const marker = L.marker(head, { icon }).bindPopup(textPopup(t.popup)).addTo(map);
+        const click = () => dotNetRef?.invokeMethodAsync('OnTrackClicked', t.id);
+        line.on('click', click);
+        marker.on('click', click);
+        trackLayers[elementId].set(t.id, { line, head: marker });
+    } else {
+        entry.line.setLatLngs(t.path);
+        entry.line.setStyle(style);
+        entry.head.setLatLng(head);
+        entry.head.setIcon(icon);
+        entry.head.setPopupContent(textPopup(t.popup));
+    }
+}
+
+export function focusTrack(elementId, id) {
+    const map = maps[elementId];
+    const entry = trackLayers[elementId]?.get(id);
+    if (!map || !entry) return;
+    map.fitBounds(entry.line.getBounds().pad(0.3), { maxZoom: 16 });
+    entry.head.openPopup();
+}
+
+function arrowIcon(heading, color, active) {
+    const div = document.createElement('div');
+    div.textContent = '➤';
+    div.style.cssText = `transform: rotate(${heading - 90}deg); color: ${color}; font-size: 22px;
+                         line-height: 24px; text-align: center; opacity: ${active ? 1 : 0.5};`;
+    return L.divIcon({ html: div, className: '', iconSize: [24, 24], iconAnchor: [12, 12] });
 }
 
 function textPopup(text) {

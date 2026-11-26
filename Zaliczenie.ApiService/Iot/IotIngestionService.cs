@@ -15,7 +15,8 @@ public class IotIngestionService(
     AppDbContext db,
     IMediaStorage storage,
     IHubContext<ReportsHub, IReportsHubClient> hub,
-    ILogger<IotIngestionService> logger
+    ILogger<IotIngestionService> logger,
+    TrackingService tracking
 )
 {
     public async Task RegisterStationAsync(StationRegistration registration, CancellationToken ct)
@@ -134,27 +135,33 @@ public class IotIngestionService(
             db.SensorDataSegments.Add(segment);
         }
 
+        var added = new List<SensorDetection>();
         foreach (var detection in telemetry.Detections)
         {
-            db.SensorDetections.Add(
-                new SensorDetection
-                {
-                    DeviceId = device.Id,
-                    Segment = segment,
-                    DetectedAt = detection.DetectedAtUtc,
-                    Latitude = detection.Latitude,
-                    Longitude = detection.Longitude,
-                    AltitudeM = (float?)detection.AltitudeM,
-                    DistanceM = (float?)detection.DistanceM,
-                    BearingDeg = (float?)detection.BearingDeg,
-                    SpeedMps = (float?)detection.SpeedMps,
-                    Confidence = (float)detection.Confidence,
-                    Raw = JsonSerializer.Serialize(new { detection.Label }),
-                }
-            );
+            var entity = new SensorDetection
+            {
+                DeviceId = device.Id,
+                Segment = segment,
+                DetectedAt = detection.DetectedAtUtc,
+                Latitude = detection.Latitude,
+                Longitude = detection.Longitude,
+                AltitudeM = (float?)detection.AltitudeM,
+                DistanceM = (float?)detection.DistanceM,
+                BearingDeg = (float?)detection.BearingDeg,
+                SpeedMps = (float?)detection.SpeedMps,
+                Confidence = (float)detection.Confidence,
+                Raw = JsonSerializer.Serialize(new { detection.Label }),
+            };
+            db.SensorDetections.Add(entity);
+            added.Add(entity);
         }
 
         await db.SaveChangesAsync(ct);
+
+        if (device.DeviceType == IotDeviceType.Radar && added.Count > 0)
+        {
+            await tracking.AssociateAsync(added, ct);
+        }
 
         if (cameBack)
         {

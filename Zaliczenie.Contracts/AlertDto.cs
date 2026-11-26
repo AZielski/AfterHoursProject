@@ -9,5 +9,6 @@ public sealed record AlertDto(
     string Source,
     string? AcknowledgedBy,
     double? Latitude,
-    double? Longitude
+    double? Longitude,
+    long? TrackedObjectId
 );

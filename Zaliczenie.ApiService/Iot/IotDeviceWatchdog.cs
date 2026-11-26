@@ -20,6 +20,10 @@ public sealed class DeviceWatchdog(
                 await scope
                     .ServiceProvider.GetRequiredService<IotIngestionService>()
                     .MarkSilentDevicesAsync(SilenceLimit, stoppingToken);
+
+                await scope
+                    .ServiceProvider.GetRequiredService<TrackingService>()
+                    .MarkLostTracksAsync(TimeSpan.FromSeconds(20), stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

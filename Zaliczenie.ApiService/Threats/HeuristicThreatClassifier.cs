@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService.Threats.Data;
 using Zaliczenie.ApiService.Threats.Interfaces;
 
 namespace Zaliczenie.ApiService.Threats;
@@ -111,6 +112,15 @@ public sealed class HeuristicThreatClassifier : IThreatClassifier
             confidence += 0.15;
         }
 
+        if (input.ConfirmedBySensors)
+        {
+            reasons.Add(
+                "Potwierdzone przez radar stacji bazowej (obiekt śledzony w pobliżu zgłoszenia)."
+            );
+            level += 1;
+            confidence += 0.2;
+        }
+
         if (input.HasVideo)
         {
             confidence += 0.05;
@@ -149,5 +159,97 @@ public sealed class HeuristicThreatClassifier : IThreatClassifier
     {
         matched = words.FirstOrDefault(text.Contains);
         return matched is not null;
+    }
+
+    public Task<ThreatSuggestion> ClassifyTrackAsync(
+        TrackThreatInput input,
+        CancellationToken cancellationToken
+    )
+    {
+        var reasons = new List<string>();
+        var level = 1;
+        var confidence = 0.45;
+        var objectType = "unknown";
+
+        var droneEvidence =
+            input.AcousticConfirmations
+            + input.VisualDroneConfirmations
+            + input.ThermalDroneConfirmations;
+
+        if (input.BirdIndications > 0 && droneEvidence == 0)
+        {
+            reasons.Add(
+                $"Kamery wskazują na ptaka ({input.BirdIndications} obserwacji), brak sygnatury akustycznej drona."
+            );
+            return Task.FromResult(
+                Suggest(0, 0.6 + Math.Min(0.3, input.BirdIndications * 0.05), "bird", reasons)
+            );
+        }
+
+        if (input.AcousticConfirmations > 0)
+        {
+            reasons.Add(
+                $"Sygnatura akustyczna wirników drona (mikrofon kierunkowy, {input.AcousticConfirmations}×)."
+            );
+            objectType = "multirotor";
+            confidence += 0.2;
+        }
+
+        if (input.VisualDroneConfirmations > 0)
+        {
+            reasons.Add(
+                $"Potwierdzenie wizualne kształtu drona (kamera, {input.VisualDroneConfirmations}×)."
+            );
+            objectType = "multirotor";
+            confidence += 0.15;
+        }
+
+        if (input.ThermalDroneConfirmations > 0)
+        {
+            reasons.Add(
+                $"Sygnatura cieplna silników (kamera IR, {input.ThermalDroneConfirmations}×)."
+            );
+            confidence += 0.1;
+        }
+
+        if (droneEvidence > 0)
+        {
+            level += 1;
+        }
+        else
+        {
+            reasons.Add(
+                "Brak potwierdzenia z czujników innych niż radar — możliwy ptak lub zakłócenie."
+            );
+        }
+
+        if (input.MinDistanceToStationM < 300 && input.MaxAltitudeM < 150)
+        {
+            reasons.Add(
+                $"Przelot {input.MinDistanceToStationM:F0} m od stacji bazowej 5G (infrastruktura krytyczna)."
+            );
+            level += 1;
+        }
+
+        if (input.AvgSpeedMps > 18)
+        {
+            reasons.Add($"Wysoka prędkość: {input.AvgSpeedMps:F0} m/s.");
+            level += 1;
+        }
+
+        var localHour = TimeZoneInfo.ConvertTimeFromUtc(input.FirstSeenAtUtc, PolandTime).Hour;
+        if (localHour is >= 22 or < 5)
+        {
+            reasons.Add("Lot nocny.");
+            level += 1;
+        }
+
+        if (input.StationCount >= 2)
+        {
+            reasons.Add($"Obiekt widziany przez {input.StationCount} stacje bazowe.");
+            confidence += 0.1;
+        }
+
+        return Task.FromResult(Suggest(level, confidence, objectType, reasons));
     }
 }

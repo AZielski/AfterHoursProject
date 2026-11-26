@@ -5,5 +5,6 @@ public sealed record ThreatInput(
     DateTime ReportedAtUtc,
     bool HasVideo,
     bool LocationFromMockProvider,
-    int IndependentWitnessesNearby
+    int IndependentWitnessesNearby,
+    bool ConfirmedBySensors
 );

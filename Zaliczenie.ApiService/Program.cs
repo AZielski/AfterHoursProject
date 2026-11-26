@@ -41,6 +41,7 @@ builder.Services.AddSingleton<IotKeyProvider>();
 builder.Services.AddSingleton<ReplayGuard>();
 builder.Services.AddScoped<IotIngestionService>();
 builder.Services.AddHostedService<DeviceWatchdog>();
+builder.Services.AddScoped<TrackingService>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<IotKeyProvider>();
