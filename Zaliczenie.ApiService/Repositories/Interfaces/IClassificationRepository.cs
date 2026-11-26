@@ -14,5 +14,5 @@ public interface IClassificationRepository
         DateTime from,
         CancellationToken cancellationToken
     );
-    Task<int> GetReviewedCount(CancellationToken cancellationToken);
+    Task<(int Total, int Agreed)> GetAiAgreement(DateTime from, CancellationToken cancellationToken);
 }

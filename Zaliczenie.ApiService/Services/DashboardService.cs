@@ -56,14 +56,9 @@ public class DashboardService(
             levelCounts[l.Level] = l.Count;
         }
 
-        var reviewed = classificationRepository.GetReviewedCount(ct);
-        var aiTotal = 109;
-        var aiAgreed = 25;
+        var (aiTotal, aiAgreed) = await classificationRepository.GetAiAgreement(from, ct);
         var decisionMinutes = await reportRepository.GetDecisionTimeInMinutes(from, ct);
-        double? median =
-            decisionMinutes.Count == 0
-                ? null
-                : decisionMinutes.Order().ElementAt(decisionMinutes.Count / 2);
+        double? median = Median(decisionMinutes);
 
         return new DashboardStatsDto(
             openAlerts,
@@ -79,5 +74,18 @@ public class DashboardService(
             aiAgreed,
             aiTotal
         );
+    }
+
+    private static double? Median(List<double> values)
+    {
+        if (values.Count == 0)
+        {
+            return null;
+        }
+
+        var sorted = values.Order().ToList();
+        var mid = sorted.Count / 2;
+
+        return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 }

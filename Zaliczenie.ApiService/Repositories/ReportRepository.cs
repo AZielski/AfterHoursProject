@@ -135,9 +135,20 @@ public class ReportRepository(AppDbContext ctx) : RepositoryBase<Report>(ctx), I
         CancellationToken cancellationToken
     )
     {
-        return await Table
-            .Where(r => r.ReportedAt >= from && r.Status != ReportStatus.New)
-            .Select(r => (r.ReportedAt - r.ReceivedAt).TotalMinutes)
+        // Czas od przyjęcia zgłoszenia do pierwszej zmiany statusu przez operatora/oficera
+        // (wpis systemowy przy utworzeniu nie ma ChangedById, więc się nie liczy).
+        var rows = await Table
+            .Where(r => r.ReceivedAt >= from)
+            .Select(r => new
+            {
+                r.ReceivedAt,
+                FirstDecisionAt = r
+                    .StatusHistory.Where(h => h.ChangedById != null)
+                    .Min(h => (DateTime?)h.ChangedAt),
+            })
+            .Where(x => x.FirstDecisionAt != null)
             .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(x => (x.FirstDecisionAt!.Value - x.ReceivedAt).TotalMinutes)];
     }
 }

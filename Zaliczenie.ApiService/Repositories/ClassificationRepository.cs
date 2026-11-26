@@ -47,8 +47,27 @@ public class ClassificationRepository(AppDbContext ctx)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> GetReviewedCount(CancellationToken cancellationToken)
+    /// <summary>
+    /// Oceny oficera wystawione na podstawie sugestii AI od <paramref name="from"/>:
+    /// ile ich jest i w ilu oficer potwierdził poziom zaproponowany przez AI.
+    /// </summary>
+    public async Task<(int Total, int Agreed)> GetAiAgreement(
+        DateTime from,
+        CancellationToken cancellationToken
+    )
     {
-        return await Table.CountAsync(c => c.OfficerId != null, cancellationToken);
+        var reviewed = Table.Where(c =>
+            c.Source == ClassificationSource.Officer
+            && c.BasedOnAiId != null
+            && c.CreatedAt >= from
+        );
+
+        var total = await reviewed.CountAsync(cancellationToken);
+        var agreed = await reviewed.CountAsync(
+            c => c.ThreatLevel == c.BasedOnAi!.ThreatLevel,
+            cancellationToken
+        );
+
+        return (total, agreed);
     }
 }

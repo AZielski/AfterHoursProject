@@ -34,10 +34,7 @@ public sealed class PanelDasboardController(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
         }
 
         return Problem();

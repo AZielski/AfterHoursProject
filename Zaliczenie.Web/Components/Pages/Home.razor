@@ -4,6 +4,7 @@
 @using Zaliczenie.Web.Api
 @using Zaliczenie.Web.Others
 @attribute [Authorize(Policy = AuthPolicies.Panel)]
+@rendermode InteractiveServer
 @implements IAsyncDisposable
 @inject DroneApiClient Api
 @inject PanelHubFactory HubFactory
@@ -11,116 +12,121 @@
 
 <PageTitle>Dashboard</PageTitle>
 
-<div class="d-flex align-items-center mb-3">
-    <h1 class="h4 mb-0">Dashboard</h1>
-    <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Zakres czasu">
-        @foreach (var (label, h) in ranges)
+<div class="d-flex justify-content-center">
+    <div class="w-75">
+        <div class="d-flex align-items-center mb-3">
+            <h1 class="h4 mb-0">Dashboard</h1>
+            <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Zakres czasu">
+                @foreach (var (label, h) in ranges)
+                {
+                    <button class="btn @(hours == h ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => SetRangeAsync(h)">@label</button>
+                }
+            </div>
+        </div>
+
+        @if (stats is null)
         {
-            <button class="btn @(hours == h ? "btn-primary" : "btn-outline-secondary")"
-                    @onclick="() => SetRangeAsync(h)">@label</button>
+            <div class="d-flex justify-content-center align-items-center" style="height: 50vh;">
+                <div class="spinner-border text-secondary" role="status"></div>
+            </div>
         }
-    </div>
-</div>
-
-@if (stats is null)
-{
-    <div class="d-flex justify-content-center align-items-center" style="height: 50vh;">
-        <div class="spinner-border text-secondary" role="status"></div>
-    </div>
-}
-else
-{
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-lg">
-            <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "")">
-                <div class="card-body">
-                    <div class="text-muted small">Otwarte alerty (≥3)</div>
-                    <div class="display-6 fw-semibold">@stats.OpenAlerts</div>
-                    @if (stats.UnacknowledgedAlerts > 0)
-                    {
-                        <span class="badge text-bg-danger">⚠ @stats.UnacknowledgedAlerts nieprzyjętych</span>
-                    }
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Czeka na decyzję</div>
-                    <div class="display-6 fw-semibold">@stats.PendingReports</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Śledzone obiekty</div>
-                    <div class="display-6 fw-semibold">@stats.ActiveTracks</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Urządzenia online</div>
-                    <div class="display-6 fw-semibold">@stats.DevicesOnline<span class="fs-5 text-muted"> /
-                        @stats.DevicesTotal</span></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-6 col-lg">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <div class="text-muted small">Mediana czasu decyzji</div>
-                        <div class="display-6 fw-semibold">
-                            @(stats.MedianDecisionMinutes is double m ? $"{m:0.#} min" : "—")
+        else
+        {
+            <div class="d-flex g-3 mb-3 gap-2">
+                <div class="col-6 col-lg shadow-sm">
+                    <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "")">
+                        <div class="card-body">
+                            <div class="text-muted small">Otwarte alerty (≥3)</div>
+                            <div class="display-6 fw-semibold">@stats.OpenAlerts</div>
+                            @if (stats.UnacknowledgedAlerts > 0)
+                            {
+                                <span class="badge text-bg-danger">⚠ @stats.UnacknowledgedAlerts nieprzyjętych</span>
+                            }
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <div class="card mb-3">
-            <div class="card-body">
-                <h2 class="h6">Zgłoszenia w czasie</h2>
-                <Chart Type="line" Data="overTimeData" Options="lineOptions" Height="280"
-                       AriaLabel="Liczba zgłoszeń na godzinę" />
-            </div>
-        </div>
-
-        <div class="row g-3">
-            <div class="col-lg-4">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h2 class="h6">Poziomy zagrożenia</h2>
-                        <Chart Type="bar" Data="threatData" Options="noLegend" AriaLabel="Klasyfikacje wg poziomu 0–4" />
+                <div class="col-6 col-lg shadow-sm">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-muted small">Czeka na decyzję</div>
+                            <div class="display-6 fw-semibold">@stats.PendingReports</div>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-4">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h2 class="h6">Zgłoszenia wg statusu</h2>
-                        <Chart Type="bar" Data="statusData" Options="horizontalNoLegend" AriaLabel="Zgłoszenia wg statusu" />
+                <div class="col-6 col-lg shadow-sm">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-muted small">Śledzone obiekty</div>
+                            <div class="display-6 fw-semibold">@stats.ActiveTracks</div>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-4">
-                <div class="card h-100">
-                    <div class="card-body d-flex flex-column">
-                        <h2 class="h6">Zgodność AI z oficerem</h2>
-                        <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center">
-                            <div class="display-4 fw-semibold">
-                                @(stats.AiTotal == 0 ? "—" : $"{100.0 * stats.AiAgreed / stats.AiTotal:0}%")
+                <div class="col-6 col-lg shadow-sm">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-muted small">Urządzenia online</div>
+                            <div class="display-6 fw-semibold">@stats.DevicesOnline<span class="fs-5 text-muted"> /
+                                @stats.DevicesTotal</span></div>
                             </div>
-                            <div class="text-muted small">@stats.AiAgreed z @stats.AiTotal ocen zgodnych</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-lg shadow-sm">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <div class="text-muted small">Mediana czasu decyzji</div>
+                                <div class="display-6 fw-semibold">
+                                    @(stats.MedianDecisionMinutes is double m ? $"{m:0.#} min" : "—")
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-    }
 
+                <div class="card mb-3 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h6">Zgłoszenia w czasie</h2>
+                        <Chart Type="line" Data="overTimeData" Options="lineOptions" Height="280"
+                               AriaLabel="Liczba zgłoszeń na godzinę" />
+                    </div>
+                </div>
+
+                <div class="row g-3 ">
+                    <div class="col-lg-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h6">Poziomy zagrożenia</h2>
+                                <Chart Type="bar" Data="threatData" Options="noLegend"
+                                       AriaLabel="Klasyfikacje wg poziomu 0–4" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h6">Zgłoszenia wg statusu</h2>
+                                <Chart Type="bar" Data="statusData" Options="horizontalNoLegend"
+                                       AriaLabel="Zgłoszenia wg statusu" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card h-100">
+                            <div class="card-body d-flex flex-column">
+                                <h2 class="h6">Zgodność AI z oficerem</h2>
+                                <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center">
+                                    <div class="display-4 fw-semibold">
+                                        @(stats.AiTotal == 0 ? "—" : $"{100.0 * stats.AiAgreed / stats.AiTotal:0}%")
+                                    </div>
+                                    <div class="text-muted small">@stats.AiAgreed z @stats.AiTotal ocen zgodnych</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
 @code {
     private static readonly (string, int)[] ranges = [("24 h", 24), ("7 dni", 168), ("30 dni", 720)];
     private int hours = 24;
@@ -152,6 +158,17 @@ false
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
+    }
+
+    // Hub dopiero po pierwszym interaktywnym renderze — przy prerenderingu OnInitializedAsync
+    // wykonuje się dwa razy i powstawałyby dwa połączenia SignalR.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
         hub = await HubFactory.CreateAsync();
 
         if (hub is null)
