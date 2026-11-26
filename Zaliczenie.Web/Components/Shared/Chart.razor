@@ -1,0 +1,47 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div style="position: relative; height: @(Height)px;">
+    <canvas @ref="canvas" role="img" aria-label="@AriaLabel"></canvas>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Type { get; set; } = "bar";
+    [Parameter, EditorRequired] public object Data { get; set; } = default!;
+    [Parameter] public object? Options { get; set; }
+    [Parameter] public int Height { get; set; } = 260;
+    [Parameter] public string? AriaLabel { get; set; }
+
+    private ElementReference canvas;
+    private IJSObjectReference? module;
+    private object? lastData;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/charts.js");
+            await module.InvokeVoidAsync("createChart", canvas,
+                new { type = Type, data = Data, options = Options ?? new { } });
+            lastData = Data;
+        }
+        else if (module is not null && !ReferenceEquals(lastData, Data))
+        {
+            await module.InvokeVoidAsync("updateChart", canvas, Data);
+            lastData = Data;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("destroyChart", canvas);
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { } // obwód już zamknięty – nic do sprzątania
+    }
+}

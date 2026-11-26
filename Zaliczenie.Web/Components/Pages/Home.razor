@@ -1,5 +1,207 @@
 ﻿@page "/"
+@using Microsoft.AspNetCore.SignalR.Client
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Api
+@using Zaliczenie.Web.Others
+@attribute [Authorize(Policy = AuthPolicies.Panel)]
+@implements IAsyncDisposable
+@inject DroneApiClient Api
+@inject PanelHubFactory HubFactory
+@inject ILogger<Home> logger
 
 <PageTitle>Dashboard</PageTitle>
 
-<h1>Witaj na swoim dashboardzie.</h1>
+<div class="d-flex align-items-center mb-3">
+    <h1 class="h4 mb-0">Dashboard</h1>
+    <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Zakres czasu">
+        @foreach (var (label, h) in ranges)
+        {
+            <button class="btn @(hours == h ? "btn-primary" : "btn-outline-secondary")"
+                    @onclick="() => SetRangeAsync(h)">@label</button>
+        }
+    </div>
+</div>
+
+@if (stats is null)
+{
+    <div class="d-flex justify-content-center align-items-center" style="height: 50vh;">
+        <div class="spinner-border text-secondary" role="status"></div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg">
+            <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "")">
+                <div class="card-body">
+                    <div class="text-muted small">Otwarte alerty (≥3)</div>
+                    <div class="display-6 fw-semibold">@stats.OpenAlerts</div>
+                    @if (stats.UnacknowledgedAlerts > 0)
+                    {
+                        <span class="badge text-bg-danger">⚠ @stats.UnacknowledgedAlerts nieprzyjętych</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Czeka na decyzję</div>
+                    <div class="display-6 fw-semibold">@stats.PendingReports</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Śledzone obiekty</div>
+                    <div class="display-6 fw-semibold">@stats.ActiveTracks</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Urządzenia online</div>
+                    <div class="display-6 fw-semibold">@stats.DevicesOnline<span class="fs-5 text-muted"> /
+                        @stats.DevicesTotal</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Mediana czasu decyzji</div>
+                        <div class="display-6 fw-semibold">
+                            @(stats.MedianDecisionMinutes is double m ? $"{m:0.#} min" : "—")
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h6">Zgłoszenia w czasie</h2>
+                <Chart Type="line" Data="overTimeData" Options="lineOptions" Height="280"
+                       AriaLabel="Liczba zgłoszeń na godzinę" />
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h6">Poziomy zagrożenia</h2>
+                        <Chart Type="bar" Data="threatData" Options="noLegend" AriaLabel="Klasyfikacje wg poziomu 0–4" />
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h6">Zgłoszenia wg statusu</h2>
+                        <Chart Type="bar" Data="statusData" Options="horizontalNoLegend" AriaLabel="Zgłoszenia wg statusu" />
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <h2 class="h6">Zgodność AI z oficerem</h2>
+                        <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center">
+                            <div class="display-4 fw-semibold">
+                                @(stats.AiTotal == 0 ? "—" : $"{100.0 * stats.AiAgreed / stats.AiTotal:0}%")
+                            </div>
+                            <div class="text-muted small">@stats.AiAgreed z @stats.AiTotal ocen zgodnych</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+@code {
+    private static readonly (string, int)[] ranges = [("24 h", 24), ("7 dni", 168), ("30 dni", 720)];
+    private int hours = 24;
+    private DashboardStatsDto? stats;
+    private object? overTimeData, threatData, statusData;
+    private HubConnection? hub;
+    private static readonly string[] threatColors = ["#fde0dd", "#fbb4a9", "#f4796b", "#d63a2f", "#8f1d16"];
+    private const string Primary = "#0d6efd";
+
+    private static readonly object noLegend = new { plugins = new { legend = new { display = false } } };
+    private static readonly object horizontalNoLegend = new
+    {
+        indexAxis = "y",
+        plugins = new
+        {
+            legend = new
+            {
+                display =
+false
+            }
+        }
+    };
+    private static readonly object lineOptions = new
+    {
+        plugins = new { legend = new { display = false } },
+        scales = new { y = new { beginAtZero = true, ticks = new { precision = 0 } } }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        hub = await HubFactory.CreateAsync();
+
+        if (hub is null)
+        {
+            logger.LogError("Could not create hub connection.");
+            return;
+        }
+
+        hub.On<object>(ReportsHubContract.ReportCreated, _ => InvokeAsync(LoadAsync));
+        hub.On<object>(ReportsHubContract.AlertRaised, _ => InvokeAsync(LoadAsync));
+        await hub.StartAsync();
+    }
+
+    private async Task SetRangeAsync(int h) { hours = h; await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        stats = await Api.GetDashboardAsync(hours);
+        if (stats is null) return;
+
+        var fmt = hours <= 24 ? "HH:mm" : "dd.MM HH:mm";
+        overTimeData = new
+        {
+            labels = stats.ReportsOverTime.Select(b => b.StartUtc.ToLocalTime().ToString(fmt)),
+            datasets = new[] { new {
+                label = "Zgłoszenia",
+                data = stats.ReportsOverTime.Select(b => b.Count),
+                borderColor = Primary,
+                backgroundColor = "rgba(13,110,253,0.12)",
+                fill = true, tension = 0.3 } }
+        };
+        threatData = new
+        {
+            labels = new[] { "0", "1", "2", "3", "4" },
+            datasets = new[] { new { label = "Klasyfikacje", data = stats.ThreatLevelCounts, backgroundColor = threatColors } }
+        };
+        statusData = new
+        {
+            labels = stats.ReportsByStatus.Select(s => StatusDisplay.Name(s.Key)),
+            datasets = new[] { new { label = "Zgłoszenia", data = stats.ReportsByStatus.Select(s => s.Count), backgroundColor =
+Primary } }
+        };
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+    }
+}

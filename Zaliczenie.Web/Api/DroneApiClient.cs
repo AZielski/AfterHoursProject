@@ -191,4 +191,15 @@ public class DroneApiClient(HttpClient httpClient)
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(ct) ?? [];
     }
+
+    public Task<DashboardStatsDto?> GetDashboardAsync(
+        int hours = 24,
+        CancellationToken ct = default
+    )
+    {
+        return httpClient.GetFromJsonAsync<DashboardStatsDto>(
+            $"/panel/dashboard?hours={hours}",
+            ct
+        );
+    }
 }

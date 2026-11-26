@@ -1,4 +1,5 @@
 using Zaliczenie.ApiService.Data.Entities;
+using Zaliczenie.ApiService.Dto;
 
 namespace Zaliczenie.ApiService.Repositories.Interfaces;
 
@@ -9,4 +10,9 @@ public interface IClassificationRepository
         List<long> enumerable,
         CancellationToken cancellationToken
     );
+    Task<List<ClassificationLevelsDto>> GetLevels(
+        DateTime from,
+        CancellationToken cancellationToken
+    );
+    Task<int> GetReviewedCount(CancellationToken cancellationToken);
 }

@@ -53,6 +53,10 @@ builder.Services.AddTransient<IMediaRepository, MediaRepository>();
 builder.Services.AddTransient<IReportRepository, ReportRepository>();
 builder.Services.AddTransient<IReportStatusHistoryRepository, ReportStatusHistoryRepository>();
 builder.Services.AddTransient<IReportService, ReportService>();
+builder.Services.AddTransient<IAlertRepository, AlertRepository>();
+builder.Services.AddTransient<IDevicesRepository, DevicesRepository>();
+builder.Services.AddTransient<ITrackedObjectsRepository, TrackedObjectRepository>();
+builder.Services.AddTransient<IDashboardService, DashboardService>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<IotKeyProvider>();

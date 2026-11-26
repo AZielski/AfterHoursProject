@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
+using Zaliczenie.ApiService.Dto;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Repositories.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -96,5 +98,46 @@ public class ReportRepository(AppDbContext ctx) : RepositoryBase<Report>(ctx), I
     public async Task<Report?> GetById(long id, CancellationToken cancellationToken)
     {
         return await Table.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public async Task<int> GetPendingCount(CancellationToken cancellationToken)
+    {
+        return await Table.CountAsync(
+            r => r.Status == ReportStatus.New || r.Status == ReportStatus.UnderReview,
+            cancellationToken
+        );
+    }
+
+    public async Task<List<PerHourReportsDto>> GetPerHourReports(
+        DateTime from,
+        CancellationToken cancellationToken
+    )
+    {
+        return await Table
+            .Where(r => r.ReportedAt >= from)
+            .GroupBy(r => new { r.ReportedAt.Date, r.ReportedAt.Hour })
+            .Select(g => new PerHourReportsDto(g.Key.Date, g.Key.Hour, g.Count()))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IEnumerable<ByStatusReportsDto>> GetByStatus(
+        CancellationToken cancellationToken
+    )
+    {
+        return await Table
+            .GroupBy(r => r.Status)
+            .Select(g => new ByStatusReportsDto(g.Key, g.Count()))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<double>> GetDecisionTimeInMinutes(
+        DateTime from,
+        CancellationToken cancellationToken
+    )
+    {
+        return await Table
+            .Where(r => r.ReportedAt >= from && r.Status != ReportStatus.New)
+            .Select(r => (r.ReportedAt - r.ReceivedAt).TotalMinutes)
+            .ToListAsync(cancellationToken);
     }
 }
