@@ -1,0 +1,114 @@
+@page "/whoami"
+@using System.Security.Claims
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Kim jestem</PageTitle>
+
+<AuthorizeView>
+    <div class="d-flex justify-content-center">
+        <div class="w-75 card p-4 shadow-lg">
+            <h1>Kim jestem</h1>
+            <small>Najedź na wartość przy wrażliwych danych żeby ją pokazać.</small>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Claim</th>
+                        <th>Wartość</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (claimType, claimValue, isSensitive) in GetClaimsToDisplay(context.User.Claims))
+                    {
+                        if (isSensitive)
+                        {
+                            <tr>
+                                <td>@claimType</td>
+                                <td class="text-white sensitive">@claimValue</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td>@claimType</td>
+                                <td>@claimValue</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</AuthorizeView>
+
+@code {
+    private static readonly string[] allowedClaims = [
+        "auth_time",
+        "email_verified",
+        "roles",
+        "name",
+        "preferred_username",
+        "given_name",
+        "pesel",
+        "family_name",
+        "email"
+    ];
+
+    /// <summary>
+    /// Sieves through claims to display only ones that can be interesting to user.
+    /// </summary>
+    /// <param name="claims">Claims that are passed by authorization.</param>
+    /// <returns>List of pairs that contains claim type and its value.</returns>
+    private static List<(string claimType, string claimValue, bool isSensitive)> GetClaimsToDisplay(IEnumerable<Claim>
+claims)
+    {
+        List<(string claimType, string claimValue, bool isSensitive)> result = [];
+
+        foreach (Claim claim in claims)
+        {
+            if (allowedClaims.Contains(claim.Type))
+            {
+                string parsedName = ParseClaimType(claim.Type);
+                string parsedValue = ParseClaimValue(claim.Type, claim.Value);
+                result.Add(new(parsedName, parsedValue, claim.Type == "pesel"));
+            }
+        }
+
+        return [.. result.OrderBy(x => x.claimType)];
+    }
+
+    /// <summary>
+    /// Parses value from claim to be displayed in human readable format.
+    /// </summary>
+    /// <param name="type">Type of claim.</param>
+    /// <param name="value">Value of claim before beeing parsed.</param>
+    /// <returns>Parsed claim value.</returns>
+    private static string ParseClaimValue(string type, string value)
+    {
+        return type switch
+        {
+            // auth_time wg OIDC to Unix time w sekundach
+            "auth_time" when long.TryParse(value, out var seconds)
+                => $"{DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime():dd.MM.yyyy HH:mm:ss}",
+            "email_verified" => value == "true" ? "Tak" : "Nie",
+            _ => value
+        };
+    }
+
+    private static string ParseClaimType(string type)
+    {
+        return type switch
+        {
+            "auth_time" => "Czas autoryzacji",
+            "email" => "Adres email",
+            "email_verified" => "Czy zweryfikowano adres email",
+            "family_name" => "Nazwisko",
+            "given_name" => "Imię",
+            "name" => "Imię i nazwisko",
+            "pesel" => "Numer PESEL",
+            "preferred_username" => "Nazwa użytkownika",
+            "roles" => "Rola",
+            _ => type
+        };
+    }
+}

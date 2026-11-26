@@ -1,3 +1,4 @@
+using Zaliczenie.Web.Api;
 using Zaliczenie.Web.Exceptions;
 
 namespace Zaliczenie.Web.Auth;

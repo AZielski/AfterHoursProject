@@ -3,7 +3,7 @@ using System.Text.Json;
 using Zaliczenie.Contracts;
 using Zaliczenie.Web.Exceptions;
 
-namespace Zaliczenie.Web;
+namespace Zaliczenie.Web.Api;
 
 public class DroneApiClient(HttpClient httpClient)
 {

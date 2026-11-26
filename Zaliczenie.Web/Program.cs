@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Zaliczenie.Web;
+using Zaliczenie.Web.Api;
 using Zaliczenie.Web.Auth;
 using Zaliczenie.Web.Components;
 
@@ -11,11 +12,6 @@ builder.AddServiceDefaults();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 builder.Services.AddOutputCache();
-
-builder.Services.AddHttpClient<WeatherApiClient>(client =>
-{
-    client.BaseAddress = new("https+http://apiservice");
-});
 
 var kc = builder.Configuration.GetSection("Keycloak");
 
