@@ -7,6 +7,7 @@ using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Iot;
+using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Threats.Data;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
@@ -18,6 +19,7 @@ public class ThreatAssessmentService(
     IThreatClassifier classifier,
     IHubContext<ReportsHub, IReportsHubClient> hub,
     ILogger<ThreatAssessmentService> logger,
+    IReportService reportService,
     TrackingService tracking
 )
 {
@@ -287,14 +289,8 @@ public class ThreatAssessmentService(
     {
         try
         {
-            var dto = (
-                await PanelReportQueries.LoadAsync(
-                    db,
-                    db.Reports.Where(r => r.Id == reportId),
-                    CancellationToken.None
-                )
-            ).Single();
-            await hub.Clients.All.ReportUpdated(dto);
+            var dto = await reportService.GetPanelReport(500, CancellationToken.None);
+            await hub.Clients.All.ReportUpdated(dto.First(x => x.Id == reportId));
         }
         catch (Exception ex)
         {

@@ -19,9 +19,7 @@ public static class IotEndpoints
     {
         app.MapPost("/iot/messages", ReceiveAsync).AllowAnonymous();
 
-        var panel = app.MapGroup("/panel/iot")
-            .RequireAuthorization(AuthPolicies.Panel)
-            .AddEndpointFilter<ActiveUserFilter>();
+        var panel = app.MapGroup("/panel/iot").RequireAuthorization(AuthPolicies.Panel);
 
         panel.MapGet(
             "/devices",

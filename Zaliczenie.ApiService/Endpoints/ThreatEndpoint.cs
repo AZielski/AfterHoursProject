@@ -14,9 +14,7 @@ public static class ThreatEndpoints
 {
     public static IEndpointRouteBuilder MapThreatEndpoints(this IEndpointRouteBuilder app)
     {
-        var panel = app.MapGroup("/panel")
-            .RequireAuthorization(AuthPolicies.Panel)
-            .AddEndpointFilter<ActiveUserFilter>();
+        var panel = app.MapGroup("/panel").RequireAuthorization(AuthPolicies.Panel);
 
         panel.MapGet(
             "/reports/{id:long}/classifications",

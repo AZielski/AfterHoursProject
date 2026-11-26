@@ -5,6 +5,10 @@ using Zaliczenie.ApiService.Endpoints;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Iot;
+using Zaliczenie.ApiService.Repositories;
+using Zaliczenie.ApiService.Repositories.Interfaces;
+using Zaliczenie.ApiService.Services;
+using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Storage;
 using Zaliczenie.ApiService.Storage.Interfaces;
 using Zaliczenie.ApiService.Threats;
@@ -26,6 +30,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
+builder.Services.AddControllers();
 
 builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
 
@@ -42,6 +47,12 @@ builder.Services.AddSingleton<ReplayGuard>();
 builder.Services.AddScoped<IotIngestionService>();
 builder.Services.AddHostedService<DeviceWatchdog>();
 builder.Services.AddScoped<TrackingService>();
+builder.Services.AddTransient<IAuditLogRepository, AuditLogRepository>();
+builder.Services.AddTransient<IClassificationRepository, ClassificationRepository>();
+builder.Services.AddTransient<IMediaRepository, MediaRepository>();
+builder.Services.AddTransient<IReportRepository, ReportRepository>();
+builder.Services.AddTransient<IReportStatusHistoryRepository, ReportStatusHistoryRepository>();
+builder.Services.AddTransient<IReportService, ReportService>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<IotKeyProvider>();
@@ -77,8 +88,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapReportEndpoints();
-app.MapAuthDemoEndpoints();
+app.MapControllers();
 
 app.MapGet("/", () => "API service is running.");
 

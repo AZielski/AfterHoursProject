@@ -1,21 +1,36 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+
 namespace Zaliczenie.ApiService.Auth;
 
-public class ActiveUserFilter(CurrentUserService currentUser) : IEndpointFilter
+public sealed class ActiveUserActionFilter(CurrentUserService currentUser) : IAsyncActionFilter
 {
-    public async ValueTask<object?> InvokeAsync(
-        EndpointFilterInvocationContext context,
-        EndpointFilterDelegate next
+    public async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next
     )
     {
         var user = await currentUser.GetOrCreateAsync(context.HttpContext.RequestAborted);
 
         if (!user.IsActive)
-            return TypedResults.Problem(
-                title: "Konto zablokowane",
-                detail: "Konto zostało wyłączone przez administratora systemu.",
-                statusCode: StatusCodes.Status403Forbidden
-            );
+        {
+            context.Result = new ObjectResult(
+                new ProblemDetails
+                {
+                    Title = "Konto zablokowane",
+                    Detail = "Konto zostało wyłączone przez administratora systemu.",
+                    Status = StatusCodes.Status403Forbidden,
+                }
+            )
+            {
+                StatusCode = StatusCodes.Status403Forbidden,
+            };
+            return;
+        }
 
-        return await next(context);
+        await next();
     }
 }
+
+public sealed class RequireActiveUserAttribute()
+    : TypeFilterAttribute(typeof(ActiveUserActionFilter));
