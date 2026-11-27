@@ -12,7 +12,7 @@
 
 <PageTitle>Dashboard</PageTitle>
 
-<div class="d-flex justify-content-center">
+<div class="d-flex justify-content-center mb-lg-5">
     <div class="w-75">
         <div class="d-flex align-items-center mb-3">
             <h1 class="h4 mb-0">Dashboard</h1>
@@ -34,36 +34,36 @@
         else
         {
             <div class="d-flex g-3 mb-3 gap-2">
-                <div class="col-6 col-lg shadow-sm">
-                    <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "")">
+                <div class="col-6 col-lg">
+                    <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "") shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Otwarte alerty (≥3)</div>
                             <div class="display-6 fw-semibold">@stats.OpenAlerts</div>
                             @if (stats.UnacknowledgedAlerts > 0)
                             {
-                                <span class="badge text-bg-danger">⚠ @stats.UnacknowledgedAlerts nieprzyjętych</span>
+                                <span class="badge text-bg-danger">@stats.UnacknowledgedAlerts nieprzyjętych</span>
                             }
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg shadow-sm">
-                    <div class="card h-100">
+                <div class="col-6 col-lg">
+                    <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Czeka na decyzję</div>
                             <div class="display-6 fw-semibold">@stats.PendingReports</div>
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg shadow-sm">
-                    <div class="card h-100">
+                <div class="col-6 col-lg">
+                    <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Śledzone obiekty</div>
                             <div class="display-6 fw-semibold">@stats.ActiveTracks</div>
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg shadow-sm">
-                    <div class="card h-100">
+                <div class="col-6 col-lg">
+                    <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Urządzenia online</div>
                             <div class="display-6 fw-semibold">@stats.DevicesOnline<span class="fs-5 text-muted"> /
@@ -71,8 +71,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-6 col-lg shadow-sm">
-                        <div class="card h-100">
+                    <div class="col-6 col-lg">
+                        <div class="card h-100 shadow-sm">
                             <div class="card-body">
                                 <div class="text-muted small">Mediana czasu decyzji</div>
                                 <div class="display-6 fw-semibold">
@@ -83,8 +83,8 @@
                     </div>
                 </div>
 
-                <div class="card mb-3 shadow-sm">
-                    <div class="card-body">
+                <div class="card mb-3">
+                    <div class="card-body shadow-sm">
                         <h2 class="h6">Zgłoszenia w czasie</h2>
                         <Chart Type="line" Data="overTimeData" Options="lineOptions" Height="280"
                                AriaLabel="Liczba zgłoszeń na godzinę" />
@@ -93,7 +93,7 @@
 
                 <div class="row g-3 ">
                     <div class="col-lg-4">
-                        <div class="card h-100">
+                        <div class="card h-100 shadow-sm">
                             <div class="card-body">
                                 <h2 class="h6">Poziomy zagrożenia</h2>
                                 <Chart Type="bar" Data="threatData" Options="noLegend"
@@ -102,7 +102,7 @@
                         </div>
                     </div>
                     <div class="col-lg-4">
-                        <div class="card h-100">
+                        <div class="card h-100 shadow-sm">
                             <div class="card-body">
                                 <h2 class="h6">Zgłoszenia wg statusu</h2>
                                 <Chart Type="bar" Data="statusData" Options="horizontalNoLegend"
@@ -111,7 +111,7 @@
                         </div>
                     </div>
                     <div class="col-lg-4">
-                        <div class="card h-100">
+                        <div class="card h-100 shadow-sm">
                             <div class="card-body d-flex flex-column">
                                 <h2 class="h6">Zgodność AI z oficerem</h2>
                                 <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center">

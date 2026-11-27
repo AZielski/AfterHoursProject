@@ -1,0 +1,7 @@
+div.shadow-sm {
+    transition: box-shadow 0.2s ease-in-out;
+}
+
+div.shadow-sm:hover {
+    box-shadow: var(--bs-box-shadow-lg) !important;
+}
