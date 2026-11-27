@@ -15,4 +15,12 @@ public interface IClassificationRepository
         CancellationToken cancellationToken
     );
     Task<(int Total, int Agreed)> GetAiAgreement(DateTime from, CancellationToken cancellationToken);
+    Task<List<ClassificationQueueRow>> GetQueue(
+        bool reviewed,
+        string? source,
+        int take,
+        CancellationToken cancellationToken
+    );
+    Task<Classification?> GetAiById(long id, CancellationToken cancellationToken);
+    Task<bool> TryAddOfficerReview(Classification review, CancellationToken cancellationToken);
 }

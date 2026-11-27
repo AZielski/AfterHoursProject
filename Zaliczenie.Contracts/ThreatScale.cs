@@ -2,6 +2,8 @@ namespace Zaliczenie.Contracts;
 
 public static class ThreatScale
 {
+    public const int Min = 0;
+    public const int Max = 4;
     public const int AlertThreshold = 3;
 
     public static IReadOnlyList<ThreatLevelInfo> Levels { get; } =

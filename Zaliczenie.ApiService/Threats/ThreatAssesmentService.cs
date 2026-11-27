@@ -168,6 +168,37 @@ public class ThreatAssessmentService(
             .FirstAsync(c => c.Id == classification.Id, cancellationToken);
     }
 
+    /// <summary>
+    /// Applies a saved officer review: the same alert rules as before (>= 3 raises, &lt; 3 closes),
+    /// updates the track's threat level and notifies the panel.
+    /// </summary>
+    public async Task ApplyOfficerDecisionAsync(
+        Classification review,
+        CancellationToken cancellationToken
+    )
+    {
+        if (review.TrackedObjectId is long trackId)
+        {
+            var track = await db.TrackedObjects.SingleAsync(
+                t => t.Id == trackId,
+                cancellationToken
+            );
+            track.CurrentThreatLevel = review.ThreatLevel;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await UpdateAlertsAsync(review, review.OfficerId, cancellationToken);
+
+        if (review.ReportId is long reportId)
+        {
+            await NotifyReportUpdatedAsync(reportId);
+        }
+        else if (review.TrackedObjectId is long tracked)
+        {
+            await tracking.NotifyTrackAsync(tracked);
+        }
+    }
+
     public IQueryable<ClassificationDto> ClassificationsQuery(long reportId) =>
         db
             .Classifications.Where(c => c.ReportId == reportId)

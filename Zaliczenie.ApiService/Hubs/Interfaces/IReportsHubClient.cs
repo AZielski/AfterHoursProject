@@ -11,4 +11,5 @@ public interface IReportsHubClient
     Task AlertUpdated(AlertDto alert);
     Task DeviceStatusChanged(IotDeviceDto device);
     Task TrackUpdated(TrackDto track);
+    Task ClassificationReviewed(long classificationId);
 }

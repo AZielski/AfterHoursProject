@@ -29,6 +29,7 @@ builder
             o.ExpireTimeSpan = TimeSpan.FromMinutes(55);
             o.SlidingExpiration = false;
             o.AccessDeniedPath = "/access-denied";
+            o.Events.OnValidatePrincipal = CookieTokenRefresher.ValidateAsync;
         }
     )
     .AddKeycloakOpenIdConnect(

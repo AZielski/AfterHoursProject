@@ -265,4 +265,30 @@ public class DroneApiClient(HttpClient httpClient)
             )
         ).EnsureSuccessStatusCode();
     }
+
+    public async Task<List<ClassificationQueueItemDto>> GetClassificationsAsync(
+        string state,
+        string? source,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await httpClient.GetFromJsonAsync<List<ClassificationQueueItemDto>>(
+                $"/panel/classifications?state={state}"
+                    + (source is null ? "" : $"&source={source}"),
+                cancellationToken
+            ) ?? [];
+    }
+
+    public async Task<HttpResponseMessage> ReviewClassificationAsync(
+        long id,
+        OfficerReviewRequest req,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await httpClient.PostAsJsonAsync(
+            $"/panel/classifications/{id}/review",
+            req,
+            cancellationToken
+        );
+    }
 }

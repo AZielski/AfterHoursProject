@@ -8,6 +8,8 @@ public class RepositoryBase<T>(AppDbContext ctx)
 {
     protected DbSet<T> Table => ctx.Set<T>();
 
+    protected AppDbContext Context => ctx;
+
     protected async Task Add(T data, CancellationToken cancellationToken)
     {
         await Table.AddAsync(data, cancellationToken);

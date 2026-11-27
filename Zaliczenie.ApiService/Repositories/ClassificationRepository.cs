@@ -70,4 +70,144 @@ public class ClassificationRepository(AppDbContext ctx)
 
         return (total, agreed);
     }
+
+    /// <summary>
+    /// AI suggestions waiting for an officer (<paramref name="reviewed"/> = false)
+    /// or already reviewed ones, each with its latest officer review.
+    /// </summary>
+    public async Task<List<ClassificationQueueRow>> GetQueue(
+        bool reviewed,
+        string? source,
+        int take,
+        CancellationToken cancellationToken
+    )
+    {
+        var all = Table.AsNoTracking();
+        var query = all.Where(c => c.Source == ClassificationSource.Ai);
+
+        if (source == "report")
+        {
+            query = query.Where(c => c.ReportId != null);
+        }
+        else if (source == "track")
+        {
+            query = query.Where(c => c.TrackedObjectId != null);
+        }
+
+        query = reviewed
+            ? query
+                .Where(c =>
+                    all.Any(o => o.BasedOnAiId == c.Id && o.Source == ClassificationSource.Officer)
+                )
+                .OrderByDescending(c =>
+                    all.Where(o =>
+                            o.BasedOnAiId == c.Id && o.Source == ClassificationSource.Officer
+                        )
+                        .Max(o => (DateTime?)o.CreatedAt)
+                )
+            : query
+                .Where(c =>
+                    !all.Any(o => o.BasedOnAiId == c.Id && o.Source == ClassificationSource.Officer)
+                )
+                .OrderByDescending(c => c.ThreatLevel)
+                .ThenBy(c => c.CreatedAt);
+
+        var rows = await query
+            .Take(take)
+            .Select(c => new
+            {
+                c.Id,
+                c.ReportId,
+                c.TrackedObjectId,
+                c.ThreatLevel,
+                c.Confidence,
+                c.Justification,
+                c.CreatedAt,
+                Description = c.Report != null ? c.Report.Description : null,
+                ThumbnailId = c.Report != null
+                    ? c.Report.MediaFiles.Where(m => m.MediaType == MediaKind.Photo)
+                        .OrderBy(m => m.Id)
+                        .Select(m => (long?)m.Id)
+                        .FirstOrDefault()
+                    : null,
+                Review = all.Where(o =>
+                        o.BasedOnAiId == c.Id && o.Source == ClassificationSource.Officer
+                    )
+                    .OrderByDescending(o => o.CreatedAt)
+                    .Select(o => new
+                    {
+                        o.ThreatLevel,
+                        o.Justification,
+                        OfficerName = o.Officer != null ? o.Officer.DisplayName : null,
+                        o.CreatedAt,
+                    })
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(r => new ClassificationQueueRow(
+                r.Id,
+                r.ReportId,
+                r.TrackedObjectId,
+                r.ThreatLevel,
+                r.Confidence,
+                r.Justification,
+                r.Description,
+                r.ThumbnailId,
+                r.CreatedAt,
+                r.Review?.ThreatLevel,
+                r.Review?.Justification,
+                r.Review?.OfficerName,
+                r.Review?.CreatedAt
+            ))
+            .ToList();
+    }
+
+    public async Task<Classification?> GetAiById(long id, CancellationToken cancellationToken)
+    {
+        return await Table
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                c => c.Id == id && c.Source == ClassificationSource.Ai,
+                cancellationToken
+            );
+    }
+
+    /// <summary>
+    /// Saves the officer review only if the AI suggestion has not been reviewed yet.
+    /// The AI row is locked (FOR UPDATE), so of two concurrent reviews only one is saved.
+    /// </summary>
+    public async Task<bool> TryAddOfficerReview(
+        Classification review,
+        CancellationToken cancellationToken
+    )
+    {
+        var aiId =
+            review.BasedOnAiId
+            ?? throw new ArgumentException("Review must point to an AI classification.");
+
+        await using var transaction = await Context.Database.BeginTransactionAsync(
+            cancellationToken
+        );
+
+        await Context.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM classifications WHERE id = {aiId} FOR UPDATE",
+            cancellationToken
+        );
+
+        var alreadyReviewed = await Table.AnyAsync(
+            o => o.BasedOnAiId == aiId && o.Source == ClassificationSource.Officer,
+            cancellationToken
+        );
+
+        if (alreadyReviewed)
+        {
+            return false;
+        }
+
+        await Add(review, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return true;
+    }
 }

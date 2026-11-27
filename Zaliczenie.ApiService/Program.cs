@@ -60,6 +60,7 @@ builder.Services.AddTransient<ITrackedObjectsRepository, TrackedObjectRepository
 builder.Services.AddTransient<IDashboardService, DashboardService>();
 builder.Services.AddTransient<IUserRepository, UserRepository>();
 builder.Services.AddTransient<IAdminService, AdminService>();
+builder.Services.AddTransient<IClassificationService, ClassificationService>();
 
 builder.Services.Configure<KeycloakAdminOptions>(builder.Configuration.GetSection("KeycloakAdmin"));
 builder.Services.AddHttpClient("keycloak-admin");

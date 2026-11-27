@@ -10,4 +10,6 @@ public static class ReportsHubContract
     public const string AlertUpdated = "AlertUpdated";
     public const string DeviceStatusChanged = "DeviceStatusChanged";
     public const string TrackUpdated = "TrackUpdated";
+    public const string ClassificationReviewed = "ClassificationReviewed";
+    public const string ClassificationCreated = "ClassificationCreated";
 }

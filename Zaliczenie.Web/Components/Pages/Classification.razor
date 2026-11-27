@@ -1,0 +1,353 @@
+@page "/klasyfikacja"
+@using Microsoft.AspNetCore.SignalR.Client
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Api
+@attribute [Authorize(Policy = AuthPolicies.Officer)]
+@implements IAsyncDisposable
+@inject DroneApiClient Api
+@inject PanelHubFactory HubFactory
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Klasyfikacja zagrożeń</PageTitle>
+
+<div class="d-flex justify-content-center">
+    <div class="w-75">
+        <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+            <h1 class="h4 mb-0 me-auto">Klasyfikacja zagrożeń</h1>
+
+            <ul class="nav nav-pills">
+                <li class="nav-item">
+                    <button class="nav-link @(state == "pending" ? "active" : "")"
+                            @onclick='() => SetStateAsync("pending")'>
+                        Do oceny @if (state == "pending" && items is not null) {
+                        <span class="badge text-bg-light ms-1">@items.Count</span>
+                    }
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(state == "reviewed" ? "active" : "")"
+                        @onclick='() => SetStateAsync("reviewed")'>Ocenione</button>
+            </li>
+        </ul>
+
+        <select class="form-select form-select-sm" style="max-width: 200px;" @onchange="OnSourceChanged">
+            <option value="">Wszystkie źródła</option>
+            <option value="report">Zgłoszenia mieszkańców</option>
+            <option value="track">Obiekty śledzone (IoT)</option>
+        </select>
+    </div>
+
+    @if (info is not null)
+    {
+        <div class="alert alert-warning alert-dismissible py-2">
+            @info <button class="btn-close" @onclick="() => info = null"></button>
+        </div>
+    }
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="list-group overflow-auto card p-3 shadow-lg" style="max-height: 75vh;">
+                @if (items is null)
+                {
+                    <div class="d-flex justify-content-center py-5">
+                        <div class="spinner-border text-secondary"></div>
+                    </div>
+                }
+                else if (items.Count == 0)
+                {
+                    <div class="text-center text-muted py-5">
+                        @(state == "pending" ? "Brak pozycji do oceny 🎉" : "Brak ocenionych pozycji.")
+                    </div>
+                }
+                else
+                {
+                    @foreach (var it in items)
+                    {
+                        <button class="list-group-item list-group-item-action @(selected?.Id == it.Id ? "active" : "")"
+                                @onclick="() => Select(it)">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge @LevelBadge(it.OfficerLevel ?? it.AiLevel)" style="min-width: 2rem;">
+                                    @(it.OfficerLevel ?? it.AiLevel)
+                                </span>
+                                <div class="flex-grow-1 text-truncate">
+                                    <div class="fw-semibold">
+                                        @(it.Source == "report" ? $"Zgłoszenie nr {it.ReportId}" : $"Obiekt śledzony nr                                    {it.TrackedObjectId}")
+                                    </div>
+                                    <div class="small text-truncate opacity-75">@(it.Summary ?? string.Join(", ",
+                                                                                                                                                                                                                                                                                                                            it.AiReasons))
+                                    </div>
+                                </div>
+                                <small
+                                class="text-nowrap opacity-75">@it.CreatedAtUtc.ToLocalTime().ToString("HH:mm")</small>
+                            </div>
+                            @if (it.OfficerLevel is int ol && ol != it.AiLevel)
+                            {
+                                <div class="small mt-1 opacity-75">AI: @it.AiLevel → oficer: @ol</div>
+                            }
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            @if (selected is null)
+            {
+                <div class="card h-100 shadow-lg">
+                    <div class="card-body d-flex justify-content-center align-items-center text-muted"
+                         style="min-height: 40vh;">
+                        Wybierz pozycję z listy po lewej.
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-lg">
+                    <div class="card-header d-flex align-items-center">
+                        <span class="fw-semibold me-auto">
+                            @(selected.Source == "report" ? $"Zgłoszenie nr {selected.ReportId}" : $"Obiekt śledzony nr                            {selected.TrackedObjectId}")
+                        </span>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="OpenSource">
+                            @(selected.Source == "report" ? "Otwórz zgłoszenie" : "Pokaż na sytuacji")
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        @if (selected.ThumbnailMediaId is long mediaId && selected.ReportId is long rid)
+                        {
+                            @* ten sam adres co w Reports.razor (PanelMediaEndpoints) – dopasuj *@
+                            <img src="@($"panel-media/reports/{rid}/media/{mediaId}")" alt="Zdjęcie ze zgłoszenia"
+                                 class="img-fluid rounded mb-3" style="max-height: 260px; object-fit: contain;" />
+                        }
+
+                        <h2 class="h6">Ocena AI</h2>
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="badge @LevelBadge(selected.AiLevel) fs-6">@selected.AiLevel –
+                                @LevelName(selected.AiLevel)</span>
+                                @if (selected.AiConfidence is double conf)
+                                {
+                                    <span class="text-muted small">pewność @conf.ToString("P0")</span>
+                                }
+                            </div>
+                            @if (selected.AiReasons.Length > 0)
+                            {
+                                <ul class="small mb-3">
+                                    @foreach (var r in selected.AiReasons)
+                                    {
+                                        <li>@r</li>
+                                    }
+                                </ul>
+                            }
+
+                            @if (selected.ReviewedAtUtc is not null)
+                            {
+                                <h2 class="h6">Decyzja oficera</h2>
+                                <p class="mb-1">
+                                    <span class="badge @LevelBadge(selected.OfficerLevel!.Value)">@selected.OfficerLevel –
+                                        @LevelName(selected.OfficerLevel.Value)</span>
+                                        <span class="small text-muted ms-2">
+                                            @selected.OfficerName, @selected.ReviewedAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                        </span>
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(selected.OfficerJustification))
+                                    {
+                                        <blockquote class="small border-start ps-2 text-muted">@selected.OfficerJustification
+                                        </blockquote>
+                                    }
+                                }
+                    else
+                                {
+                                    <h2 class="h6">Twoja decyzja</h2>
+                                    <div class="d-flex flex-wrap gap-2 mb-2">
+                                        @for (var lvl = 0; lvl <= 4; lvl++)
+                                        {
+                                            var l = lvl;
+                                            <button class="btn @(chosen == l ? LevelButton(l) : "btn-outline-secondary")"
+                                                    style="min-width: 6.5rem;" @onclick="() => chosen = l">
+                                                <div class="fw-semibold">@l</div>
+                                                <div class="small">@LevelName(l)</div>
+                                            </button>
+                                        }
+                                    </div>
+                                    <div class="form-text mb-2">@LevelDescription(chosen)</div>
+
+                                    <label class="form-label small mb-1">
+                                        Uzasadnienie @(chosen != selected.AiLevel ? "(wymagane – zmieniasz ocenę AI)" :
+                                                                                                                                                                                                                                                                                                           "(opcjonalne)")
+                                    </label>
+                                    <textarea class="form-control mb-2" rows="3" @bind="justification"
+                                              @bind:event="oninput"></textarea>
+
+                                    @if (validation is not null)
+                                    {
+                                        <div class="text-danger small mb-2">@validation</div>
+                                    }
+                                    @if (chosen >= 3)
+                                    {
+                                        <div class="alert alert-danger py-2 small mb-2">Poziom ≥ 3 wygeneruje alert dla operatorów.</div>
+                                    }
+
+                                    <button class="btn btn-primary" disabled="@(busy || validation is not null)"
+                                            @onclick="SubmitAsync">
+                                        @(chosen == selected.AiLevel ? "Potwierdź ocenę AI" : "Zmień ocenę na " + chosen)
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+@code {
+    private string state = "pending";
+    private string? source;
+    private List<ClassificationQueueItemDto>? items;
+    private ClassificationQueueItemDto? selected;
+    private int chosen;
+    private string? justification;
+    private bool busy;
+    private string? info;
+    private HubConnection? hub;
+
+    private string? validation => selected is null || selected.ReviewedAtUtc is not null ? null
+        : ClassificationRules.Validate(selected.AiLevel, new OfficerReviewRequest(chosen, justification));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        hub = await HubFactory.CreateAsync();
+
+        if (hub is null)
+        {
+            return;
+        }
+
+        hub.On<long>(ReportsHubContract.ClassificationReviewed, id => InvokeAsync(() => OnReviewedElsewhere(id)));
+        hub.On<object>(ReportsHubContract.ClassificationCreated, _ => InvokeAsync(LoadAsync));
+        await hub.StartAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        items = await Api.GetClassificationsAsync(state, source);
+        {
+            selected = items.FirstOrDefault(i => i.Id == selected?.Id);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task OnReviewedElsewhere(long id)
+    {
+        if (state == "pending" && selected?.Id == id && !busy)
+        {
+            info = "Ta pozycja została właśnie oceniona przez innego oficera.";
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SetStateAsync(string s) { state = s; selected = null; await LoadAsync(); }
+
+    private async Task OnSourceChanged(ChangeEventArgs e)
+    {
+        source = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString();
+        await LoadAsync();
+    }
+
+    private void Select(ClassificationQueueItemDto it)
+    {
+        selected = it;
+        chosen = it.AiLevel;
+        justification = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (selected is null || validation is not null)
+        {
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var resp = await Api.ReviewClassificationAsync(selected.Id, new OfficerReviewRequest(chosen, justification));
+
+            if (resp.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                info = "Ktoś był szybszy - ta pozycja została już oceniona.";
+            }
+            else if (!resp.IsSuccessStatusCode)
+            {
+                info = $"Nie udało się zapisać decyzji ({(int)resp.StatusCode}).";
+            }
+
+            selected = null;
+            await LoadAsync();
+
+            if (state == "pending" && items is { Count: > 0 })
+            {
+                Select(items[0]);
+            }
+        }
+        finally { busy = false; }
+    }
+
+    private void OpenSource()
+    {
+        if (selected?.Source == "report")
+        {
+            Nav.NavigateTo($"zgloszenia?id={selected.ReportId}");
+        }
+        else
+        {
+            Nav.NavigateTo($"sytuacja?track={selected?.TrackedObjectId}");
+        }
+    }
+
+    private static string LevelName(int l) => l switch
+    {
+        0 => "brak",
+        1 => "niskie",
+        2 => "umiarkowane",
+        3 => "wysokie",
+        4 => "krytyczne",
+        _ => "?"
+    };
+
+    private static string LevelDescription(int l) => l switch
+    {
+        0 => "Brak zagrożenia - np. ptak, balon, fałszywe zgłoszenie.",
+        1 => "Dron rekreacyjny poza strefami chronionymi, bez oznak wrogich zamiarów.",
+        2 => "Lot w pobliżu obiektów wrażliwych lub nietypowe zachowanie - obserwować.",
+        3 => "Naruszenie strefy chronionej lub kilka obiektów - wymagana reakcja (alert).",
+        4 => "Bezpośrednie zagrożenie dla ludzi lub infrastruktury krytycznej (alert).",
+        _ => ""
+    };
+
+    private static string LevelBadge(int l) => l switch
+    {
+        0 => "text-bg-secondary",
+        1 => "text-bg-info",
+        2 => "text-bg-warning",
+        3 => "text-bg-danger",
+        _ => "text-bg-dark"
+    };
+
+    private static string LevelButton(int l) => l switch
+    {
+        0 => "btn-secondary",
+        1 => "btn-info",
+        2 => "btn-warning",
+        3 => "btn-danger",
+        _ => "btn-dark"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hub is not null) await hub.DisposeAsync();
+    }
+}
