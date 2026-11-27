@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Endpoints;
@@ -57,6 +58,13 @@ builder.Services.AddTransient<IAlertRepository, AlertRepository>();
 builder.Services.AddTransient<IDevicesRepository, DevicesRepository>();
 builder.Services.AddTransient<ITrackedObjectsRepository, TrackedObjectRepository>();
 builder.Services.AddTransient<IDashboardService, DashboardService>();
+builder.Services.AddTransient<IUserRepository, UserRepository>();
+builder.Services.AddTransient<IAdminService, AdminService>();
+
+builder.Services.Configure<KeycloakAdminOptions>(builder.Configuration.GetSection("KeycloakAdmin"));
+builder.Services.AddHttpClient("keycloak-admin");
+builder.Services.AddSingleton<KeycloakAdminTokenProvider>();
+builder.Services.AddHttpClient<KeycloakAdminClient>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<IotKeyProvider>();

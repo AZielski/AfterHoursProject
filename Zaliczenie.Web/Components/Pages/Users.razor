@@ -1,0 +1,272 @@
+@page "/uzytkownicy"
+@using Zaliczenie.Contracts
+@using Zaliczenie.Web.Api
+@attribute [Authorize(Policy = AuthPolicies.Admin)]
+@implements IDisposable
+@rendermode InteractiveServer
+@inject DroneApiClient Api
+
+<PageTitle>Użytkownicy</PageTitle>
+
+<div class="justify-content-center d-flex">
+    <div class="w-75">
+        <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+            <h1 class="h4 mb-0 me-auto">Użytkownicy</h1>
+            <input class="form-control form-control-sm" style="max-width: 260px;"
+                   placeholder="Szukaj po nazwie lub e-mailu…" value="@search" @oninput="OnSearchInput" />
+            <select class="form-select form-select-sm" style="max-width: 180px;" @onchange="OnRoleFilterChanged">
+                <option value="">Wszystkie role</option>
+                @foreach (var r in AppRoles.Manageable)
+                {
+                    <option value="@r">@RoleLabel(r)</option>
+                }
+            </select>
+        </div>
+
+        @if (error is not null)
+        {
+            <div class="alert alert-danger alert-dismissible">
+                @error <button class="btn-close" @onclick="() => error = null"></button>
+            </div>
+        }
+
+        @if (users is null)
+        {
+            <div class="d-flex justify-content-center py-5">
+                <div class="spinner-border text-secondary"></div>
+            </div>
+        }
+        else if (users.Count == 0)
+        {
+            <div class="text-center text-muted py-5">Brak użytkowników spełniających kryteria.</div>
+        }
+        else
+        {
+            <div class="table-responsive card p-2 shadow-lg">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Użytkownik</th>
+                            <th>PESEL</th>
+                            <th>Role</th>
+                            <th>Ostatnie logowanie</th>
+                            <th>Status</th>
+                            <th class="text-end">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in users)
+                        {
+                            <tr class="@(u.IsActive ? "" : "table-secondary text-muted")">
+                                <td>
+                                    <div class="fw-semibold">@u.DisplayName</div>
+                                    <div class="small text-muted">@u.Email</div>
+                                </td>
+                                <td class="font-monospace small">@u.PeselMasked</td>
+                                <td>
+                                    <span class="badge text-bg-light border">mieszkaniec</span>
+                                    @foreach (var r in u.Roles)
+                                    {
+                                        <span class="badge @RoleBadge(r) ms-1">@RoleLabel(r)</span>
+                                    }
+                                </td>
+                                <td class="small">@(u.LastLoginAtUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—")</td>
+                                <td>
+                                    @if (u.IsActive)
+                                    {
+                                        <span class="badge text-bg-success">aktywny</span>
+                                    }
+                                    else
+                                    {
+
+                                        <span class="badge text-bg-secondary">zablokowany</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenRoles(u)">Role</button>
+                                    <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success") ms-1"
+                                            @onclick="() => OpenBlock(u)">
+                                        @(u.IsActive ? "Zablokuj" : "Odblokuj")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (editing is not null)
+        {
+            <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,.4);">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Role: @editing.DisplayName</h5>
+                            <button class="btn-close" @onclick="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            @foreach (var r in AppRoles.Manageable)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="role-@r"
+                                           checked="@selectedRoles.Contains(r)" @onchange="e => Toggle(r, (bool)e.Value!)" />
+                                    <label class="form-check-label" for="role-@r">@RoleLabel(r)</label>
+                                </div>
+                            }
+                            <div class="form-text mt-2">
+                                Zmiana zacznie działać przy następnym odświeżeniu tokenu użytkownika
+                                (najpóźniej po wygaśnięciu sesji lub po ponownym zalogowaniu).
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" @onclick="Close">Anuluj</button>
+                            <button class="btn btn-primary" disabled="@busy" @onclick="SaveRolesAsync">Zapisz</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (blocking is not null)
+        {
+            <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,.4);">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">@(blocking.IsActive ? "Zablokować" : "Odblokować")
+                                @blocking.DisplayName?</h5>
+                                <button class="btn-close" @onclick="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                @if (blocking.IsActive)
+                                {
+                                    <p class="mb-2">Użytkownik zostanie wylogowany i nie będzie mógł korzystać z systemu.</p>
+                                }
+                                <label class="form-label">Powód (trafi do dziennika zdarzeń)</label>
+                                <input class="form-control" @bind="reason" />
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-secondary" @onclick="Close">Anuluj</button>
+                                <button class="btn @(blocking.IsActive ? "btn-danger" : "btn-success")" disabled="@busy"
+                                        @onclick="SaveBlockAsync">
+                                    @(blocking.IsActive ? "Zablokuj" : "Odblokuj")
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+@code {
+    private List<AdminUserDto>? users;
+    private string search = "";
+    private string? roleFilter;
+    private string? error;
+    private bool busy;
+
+    private AdminUserDto? editing;
+    private HashSet<string> selectedRoles = [];
+    private AdminUserDto? blocking;
+    private string? reason;
+
+    private CancellationTokenSource? debounce;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { users = await Api.GetUsersAsync(search, roleFilter); }
+        catch (Exception ex) { error = $"Nie udało się pobrać użytkowników: {ex.Message}"; users = []; }
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString() ?? "";
+        debounce?.Cancel();
+        debounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, debounce.Token);
+            await LoadAsync();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task OnRoleFilterChanged(ChangeEventArgs e)
+    {
+        roleFilter = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString();
+        await LoadAsync();
+    }
+
+    private void OpenRoles(AdminUserDto u) { editing = u; selectedRoles = u.Roles.ToHashSet(); }
+    private void OpenBlock(AdminUserDto u) { blocking = u; reason = null; }
+    private void Close() { editing = null; blocking = null; }
+
+    private void Toggle(string role, bool on)
+    {
+        if (on)
+        {
+            selectedRoles.Add(role);
+        }
+        else
+        {
+            selectedRoles.Remove(role);
+        }
+    }
+
+    private async Task SaveRolesAsync()
+    {
+        busy = true;
+
+        try
+        {
+            await Api.SetUserRolesAsync(editing!.Id, selectedRoles.ToArray());
+            Close();
+            await LoadAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ex.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "Nie możesz odebrać sobie roli administratora." : $"Błąd zapisu: {ex.Message}"; Close();
+        }
+        finally { busy = false; }
+    }
+
+    private async Task SaveBlockAsync()
+    {
+        busy = true;
+
+        try
+        {
+            await Api.SetUserActiveAsync(blocking!.Id, !blocking.IsActive, reason);
+            Close();
+            await LoadAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ex.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "Nie możesz zablokować własnego konta." : $"Błąd zapisu: {ex.Message}"; Close();
+        }
+        finally { busy = false; }
+    }
+
+    private static string RoleLabel(string r) => r switch
+    {
+        AppRoles.Operator => "operator",
+        AppRoles.Officer => "oficer",
+        AppRoles.Admin => "administrator",
+        _ => r
+    };
+
+    private static string RoleBadge(string r) => r switch
+    {
+        AppRoles.Admin => "text-bg-dark",
+        AppRoles.Officer => "text-bg-primary",
+        _ => "text-bg-info"
+    };
+
+    public void Dispose() => debounce?.Cancel();
+}

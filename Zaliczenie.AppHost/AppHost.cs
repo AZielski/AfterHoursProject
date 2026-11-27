@@ -1,8 +1,8 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
 var postgres = builder.AddPostgres("postgres").WithDataVolume().WithPgAdmin();
-
 var db = postgres.AddDatabase("zaliczeniedb");
+var kcAdminSecret = builder.AddParameter("keycloak-admin-secret", secret: true);
 
 #pragma warning disable ASPIRECERTIFICATES001
 var keycloak = builder
@@ -20,7 +20,8 @@ var apiService = builder
     .WithReference(db)
     .WaitFor(db)
     .WithHttpHealthCheck("/health")
-    .WithEnvironment("Iot__MasterKey", iotMasterKey);
+    .WithEnvironment("Iot__MasterKey", iotMasterKey)
+    .WithEnvironment("KeycloakAdmin__ClientSecret", kcAdminSecret);
 
 builder
     .AddDotnetProject(

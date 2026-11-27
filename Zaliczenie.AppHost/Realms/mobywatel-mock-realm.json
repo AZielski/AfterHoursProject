@@ -23,11 +23,11 @@
     "realm": [
       {
         "name": "resident",
-        "description": "Mieszkaniec – zgłasza drony z aplikacji mobilnej"
+        "description": "Mieszkaniec - zgłasza drony z aplikacji mobilnej"
       },
       {
         "name": "operator",
-        "description": "Operator służb reagowania – panel webowy"
+        "description": "Operator służb reagowania - panel webowy"
       },
       {
         "name": "officer",
@@ -167,6 +167,16 @@
       ]
     },
     {
+      "clientId": "zaliczenie-admin",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "zaliczenie-admin-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "roles", "profile", "email", "acr", "web-origins", "kc-admin-api"]
+    },
+    {
       "clientId": "zaliczenie-mobile",
       "name": "Aplikacja mobilna (terminal 5G)",
       "enabled": true,
@@ -255,7 +265,7 @@
     },
     {
       "clientId": "zaliczenie-api",
-      "name": "Backend (ApiService) – tylko odbiorca tokenów",
+      "name": "Backend (ApiService) - tylko odbiorca tokenów",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -288,6 +298,19 @@
         "resident",
         "default-roles-mobywatel-mock"
       ]
+    },
+    {
+      "username": "service-account-zaliczenie-admin",
+      "enabled": true,
+      "serviceAccountClientId": "zaliczenie-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
+        ]
+      }
     },
     {
       "username": "maria.nowak",

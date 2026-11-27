@@ -7,54 +7,52 @@ namespace Zaliczenie.Web.Api;
 
 public class DroneApiClient(HttpClient httpClient)
 {
-    public async Task<string> GetMeRawAsync(CancellationToken cancellationToken = default)
-    {
-        using var response = await httpClient.GetAsync("/me", cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        var authHeader = response.Headers.WwwAuthenticate.ToString();
-
-        return $"HTTP {(int)response.StatusCode} {response.StatusCode}\n"
-            + (string.IsNullOrEmpty(authHeader) ? "" : $"WWW-Authenticate: {authHeader}\n")
-            + body;
-    }
-
     public async Task<IReadOnlyList<PanelReportDto>> GetPanelReportsAsync(
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
-        using var response = await httpClient.GetAsync("/panel/reports", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<PanelReportDto>>(ct) ?? [];
+        using var response = await httpClient.GetAsync("/panel/reports", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<PanelReportDto>>(cancellationToken)
+            ?? [];
     }
 
     public async Task ChangeStatusAsync(
         long reportId,
         ChangeReportStatusRequest request,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.PostAsJsonAsync(
             $"/panel/reports/{reportId}/status",
             request,
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+    private static async Task EnsureSuccessAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
     {
         if (response.IsSuccessStatusCode)
+        {
             return;
+        }
 
         string? detail = null;
         try
         {
             using var doc = await JsonDocument.ParseAsync(
-                await response.Content.ReadAsStreamAsync(ct),
-                cancellationToken: ct
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken
             );
+
             if (doc.RootElement.TryGetProperty("detail", out var d))
+            {
                 detail = d.GetString();
+            }
         }
         catch (JsonException) { }
 
@@ -73,133 +71,198 @@ public class DroneApiClient(HttpClient httpClient)
     public async Task<(byte[] Content, string ContentType)> GetMediaAsync(
         long reportId,
         long mediaId,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
-        using var response = await httpClient.GetAsync($"/reports/{reportId}/media/{mediaId}", ct);
-        await EnsureSuccessAsync(response, ct);
+        using var response = await httpClient.GetAsync(
+            $"/reports/{reportId}/media/{mediaId}",
+            cancellationToken
+        );
+        await EnsureSuccessAsync(response, cancellationToken);
         return (
-            await response.Content.ReadAsByteArrayAsync(ct),
+            await response.Content.ReadAsByteArrayAsync(cancellationToken),
             response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream"
         );
     }
 
     public async Task<IReadOnlyList<ClassificationDto>> GetClassificationsAsync(
         long reportId,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.GetAsync(
             $"/panel/reports/{reportId}/classifications",
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(ct) ?? [];
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(cancellationToken)
+            ?? [];
     }
 
     public async Task ClassifyAsync(
         long reportId,
         ClassifyReportRequest request,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.PostAsJsonAsync(
             $"/panel/reports/{reportId}/classifications",
             request,
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<AlertDto>> GetOpenAlertsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<AlertDto>> GetOpenAlertsAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var response = await httpClient.GetAsync("/panel/alerts?openOnly=true", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<AlertDto>>(ct) ?? [];
+        using var response = await httpClient.GetAsync(
+            "/panel/alerts?openOnly=true",
+            cancellationToken
+        );
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<AlertDto>>(cancellationToken) ?? [];
     }
 
-    public async Task AcknowledgeAlertAsync(long alertId, CancellationToken ct = default)
+    public async Task AcknowledgeAlertAsync(
+        long alertId,
+        CancellationToken cancellationToken = default
+    )
     {
         using var response = await httpClient.PostAsync(
             $"/panel/alerts/{alertId}/acknowledge",
             null,
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     public async Task ResolveAlertAsync(
         long alertId,
         bool falseAlarm,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.PostAsJsonAsync(
             $"/panel/alerts/{alertId}/resolve",
             new ResolveAlertRequest(falseAlarm),
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<IotDeviceDto>> GetDevicesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<IotDeviceDto>> GetDevicesAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var response = await httpClient.GetAsync("/panel/iot/devices", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<IotDeviceDto>>(ct) ?? [];
+        using var response = await httpClient.GetAsync("/panel/iot/devices", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<IotDeviceDto>>(cancellationToken)
+            ?? [];
     }
 
     public async Task<IReadOnlyList<DeviceHealthDto>> GetDeviceHealthAsync(
         int deviceId,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.GetAsync(
             $"/panel/iot/devices/{deviceId}/health?take=20",
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<DeviceHealthDto>>(ct) ?? [];
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<DeviceHealthDto>>(cancellationToken)
+            ?? [];
     }
 
-    public async Task<IReadOnlyList<StationDto>> GetStationsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<StationDto>> GetStationsAsync(
+        CancellationToken cancellationToken = default
+    )
     {
-        using var response = await httpClient.GetAsync("/panel/iot/stations", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<StationDto>>(ct) ?? [];
+        using var response = await httpClient.GetAsync("/panel/iot/stations", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<StationDto>>(cancellationToken) ?? [];
     }
 
     public async Task<IReadOnlyList<TrackDto>> GetTracksAsync(
         int minutes = 30,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
-        using var response = await httpClient.GetAsync($"/panel/iot/tracks?minutes={minutes}", ct);
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<TrackDto>>(ct) ?? [];
+        using var response = await httpClient.GetAsync(
+            $"/panel/iot/tracks?minutes={minutes}",
+            cancellationToken
+        );
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<TrackDto>>(cancellationToken) ?? [];
     }
 
     public async Task<IReadOnlyList<ClassificationDto>> GetTrackClassificationsAsync(
         long trackId,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         using var response = await httpClient.GetAsync(
             $"/panel/iot/tracks/{trackId}/classifications",
-            ct
+            cancellationToken
         );
-        await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(ct) ?? [];
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ClassificationDto>>(cancellationToken)
+            ?? [];
     }
 
     public Task<DashboardStatsDto?> GetDashboardAsync(
         int hours = 24,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         return httpClient.GetFromJsonAsync<DashboardStatsDto>(
             $"/panel/dashboard?hours={hours}",
-            ct
+            cancellationToken
         );
+    }
+
+    public async Task<List<AdminUserDto>> GetUsersAsync(
+        string? search,
+        string? role,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var url =
+            $"/admin/users?search={Uri.EscapeDataString(search ?? "")}"
+            + (role is null ? "" : $"&role={role}");
+        return await httpClient.GetFromJsonAsync<List<AdminUserDto>>(url, cancellationToken) ?? [];
+    }
+
+    public async Task SetUserRolesAsync(
+        Guid id,
+        string[] roles,
+        CancellationToken cancellationToken = default
+    )
+    {
+        (
+            await httpClient.PutAsJsonAsync(
+                $"/admin/users/{id}/roles",
+                new SetRolesRequest(roles),
+                cancellationToken
+            )
+        ).EnsureSuccessStatusCode();
+    }
+
+    public async Task SetUserActiveAsync(
+        Guid id,
+        bool active,
+        string? reason,
+        CancellationToken cancellationToken = default
+    )
+    {
+        (
+            await httpClient.PutAsJsonAsync(
+                $"/admin/users/{id}/active",
+                new SetActiveRequest(active, reason),
+                cancellationToken
+            )
+        ).EnsureSuccessStatusCode();
     }
 }
