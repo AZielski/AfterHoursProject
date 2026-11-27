@@ -38,7 +38,10 @@ public class ReportsController(
 
             if (data != null)
             {
-                return CreatedAtRoute($"/reports/{data.Id}", data);
+                // a retried upload of the same report returns the existing one
+                return data.AlreadyExisted
+                    ? Ok(data)
+                    : CreatedAtAction(nameof(GetDetails), new { id = data.Id }, data);
             }
 
             return BadRequest(reason);

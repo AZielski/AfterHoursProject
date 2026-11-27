@@ -3,7 +3,6 @@
   <Project Path="Zaliczenie.AppHost/Zaliczenie.AppHost.csproj" />
   <Project Path="Zaliczenie.BaseStation/Zaliczenie.BaseStation.csproj" />
   <Project Path="Zaliczenie.Contracts/Zaliczenie.Contracts.csproj" />
-  <Project Path="Zaliczenie.MauiServiceDefaults/Zaliczenie.MauiServiceDefaults.csproj" />
   <Project Path="Zaliczenie.Mobile/Zaliczenie.Mobile.csproj">
     <Deploy Solution="Debug|*" />
   </Project>

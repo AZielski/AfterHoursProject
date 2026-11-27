@@ -31,7 +31,8 @@
             </li>
         </ul>
 
-        <select class="form-select form-select-sm" style="max-width: 200px;" @onchange="OnSourceChanged">
+        <select class="form-select form-select-sm" style="max-width: 200px;" data-testid="source-filter"
+                @onchange="OnSourceChanged">
             <option value="">Wszystkie źródła</option>
             <option value="report">Zgłoszenia mieszkańców</option>
             <option value="track">Obiekty śledzone (IoT)</option>
@@ -65,6 +66,7 @@
                     @foreach (var it in items)
                     {
                         <button class="list-group-item list-group-item-action @(selected?.Id == it.Id ? "active" : "")"
+                                data-testid="cq-item-@it.Id"
                                 @onclick="() => Select(it)">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge @LevelBadge(it.OfficerLevel ?? it.AiLevel)" style="min-width: 2rem;">
@@ -163,7 +165,8 @@
                                         {
                                             var l = lvl;
                                             <button class="btn @(chosen == l ? LevelButton(l) : "btn-outline-secondary")"
-                                                    style="min-width: 6.5rem;" @onclick="() => chosen = l">
+                                                    style="min-width: 6.5rem;" data-testid="level-@l"
+                                                    @onclick="() => chosen = l">
                                                 <div class="fw-semibold">@l</div>
                                                 <div class="small">@LevelName(l)</div>
                                             </button>
@@ -175,7 +178,8 @@
                                         Uzasadnienie @(chosen != selected.AiLevel ? "(wymagane – zmieniasz ocenę AI)" :
                                                                                                                                                                                                                                                                                                            "(opcjonalne)")
                                     </label>
-                                    <textarea class="form-control mb-2" rows="3" @bind="justification"
+                                    <textarea class="form-control mb-2" rows="3" data-testid="justification"
+                                              @bind="justification"
                                               @bind:event="oninput"></textarea>
 
                                     @if (validation is not null)
@@ -188,7 +192,7 @@
                                     }
 
                                     <button class="btn btn-primary" disabled="@(busy || validation is not null)"
-                                            @onclick="SubmitAsync">
+                                            data-testid="submit-review" @onclick="SubmitAsync">
                                         @(chosen == selected.AiLevel ? "Potwierdź ocenę AI" : "Zmień ocenę na " + chosen)
                                     </button>
                                 }
@@ -199,6 +203,8 @@
             </div>
         </div>
     </div>
+<Zaliczenie.Web.Components.Shared.InteractiveReady />
+
 @code {
     private string state = "pending";
     private string? source;

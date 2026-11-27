@@ -186,28 +186,35 @@ public class ClassificationRepository(AppDbContext ctx)
             review.BasedOnAiId
             ?? throw new ArgumentException("Review must point to an AI classification.");
 
-        await using var transaction = await Context.Database.BeginTransactionAsync(
-            cancellationToken
-        );
+        // Npgsql (Aspire) uses a retrying execution strategy, so a manual transaction
+        // has to run inside it as one retriable unit.
+        var strategy = Context.Database.CreateExecutionStrategy();
 
-        await Context.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM classifications WHERE id = {aiId} FOR UPDATE",
-            cancellationToken
-        );
-
-        var alreadyReviewed = await Table.AnyAsync(
-            o => o.BasedOnAiId == aiId && o.Source == ClassificationSource.Officer,
-            cancellationToken
-        );
-
-        if (alreadyReviewed)
+        return await strategy.ExecuteAsync(async () =>
         {
-            return false;
-        }
+            await using var transaction = await Context.Database.BeginTransactionAsync(
+                cancellationToken
+            );
 
-        await Add(review, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+            await Context.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM classifications WHERE id = {aiId} FOR UPDATE",
+                cancellationToken
+            );
 
-        return true;
+            var alreadyReviewed = await Table.AnyAsync(
+                o => o.BasedOnAiId == aiId && o.Source == ClassificationSource.Officer,
+                cancellationToken
+            );
+
+            if (alreadyReviewed)
+            {
+                return false;
+            }
+
+            await Add(review, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return true;
+        });
     }
 }

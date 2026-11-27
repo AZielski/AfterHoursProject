@@ -1,0 +1,14 @@
+@* Sets <body data-blazor-ready="true"> after the page's first interactive render,
+   i.e. once its event handlers work. E2E tests wait for this before clicking.
+   Put it on every page with @rendermode InteractiveServer. *@
+@inject IJSRuntime JS
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("markBlazorReady");
+        }
+    }
+}

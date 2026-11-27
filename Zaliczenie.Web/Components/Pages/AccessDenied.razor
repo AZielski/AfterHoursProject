@@ -1,5 +1,8 @@
 ﻿@page "/access-denied"
 @using Zaliczenie.Web.Components.Shared
-@attribute [Authorize]
+@* Pages/_Imports.razor requires the Panel policy for every page. This page is the target of
+   "forbidden" redirects, so it must not require it, otherwise a resident ends up in a redirect loop.
+   Anonymous visitors are still sent to the login page by Routes.razor. *@
+@attribute [AllowAnonymous]
 
 <AccessDeniedInfo />
