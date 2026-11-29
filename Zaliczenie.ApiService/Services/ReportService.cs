@@ -75,7 +75,13 @@ public class ReportService(
             || currentUser.IsInRole(AuthRoles.Officer)
             || currentUser.IsInRole(AuthRoles.Admin);
 
-        var media = await mediaRepository.GetMediaById(mediaId, isStaff, me.Id, cancellationToken);
+        var media = await mediaRepository.GetMediaById(
+            id,
+            mediaId,
+            isStaff,
+            me.Id,
+            cancellationToken
+        );
 
         if (media is null)
         {

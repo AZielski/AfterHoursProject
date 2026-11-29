@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Zaliczenie.ApiService.Tests/Zaliczenie.ApiService.Tests.csproj" />
   <Project Path="Zaliczenie.ApiService/Zaliczenie.ApiService.csproj" />
   <Project Path="Zaliczenie.AppHost/Zaliczenie.AppHost.csproj" />
   <Project Path="Zaliczenie.BaseStation/Zaliczenie.BaseStation.csproj" />
@@ -7,6 +8,5 @@
     <Deploy Solution="Debug|*" />
   </Project>
   <Project Path="Zaliczenie.ServiceDefaults/Zaliczenie.ServiceDefaults.csproj" />
-  <Project Path="Zaliczenie.Tests/Zaliczenie.Tests.csproj" />
   <Project Path="Zaliczenie.Web/Zaliczenie.Web.csproj" />
 </Solution>

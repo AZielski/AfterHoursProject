@@ -8,6 +8,7 @@ namespace Zaliczenie.ApiService.Repositories;
 public class MediaRepository(AppDbContext ctx) : RepositoryBase<MediaFile>(ctx), IMediaRepository
 {
     public async Task<MediaFile?> GetMediaById(
+        long reportId,
         long mediaId,
         bool isStaff,
         Guid myId,
@@ -17,7 +18,7 @@ public class MediaRepository(AppDbContext ctx) : RepositoryBase<MediaFile>(ctx),
         return await Table
             .Where(m =>
                 m.Id == mediaId
-                && m.ReportId == mediaId
+                && m.ReportId == reportId
                 && (isStaff || m.Report!.ReporterId == myId)
             )
             .SingleOrDefaultAsync(cancellationToken);
