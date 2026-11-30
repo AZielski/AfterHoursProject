@@ -1,5 +1,6 @@
 using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Dto;
+using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Repositories.Interfaces;
 
@@ -14,7 +15,10 @@ public interface IClassificationRepository
         DateTime from,
         CancellationToken cancellationToken
     );
-    Task<(int Total, int Agreed)> GetAiAgreement(DateTime from, CancellationToken cancellationToken);
+    Task<(int Total, int Agreed)> GetAiAgreement(
+        DateTime from,
+        CancellationToken cancellationToken
+    );
     Task<List<ClassificationQueueRow>> GetQueue(
         bool reviewed,
         string? source,
@@ -23,4 +27,8 @@ public interface IClassificationRepository
     );
     Task<Classification?> GetAiById(long id, CancellationToken cancellationToken);
     Task<bool> TryAddOfficerReview(Classification review, CancellationToken cancellationToken);
+    Task<List<ClassificationDto>> TrackClassifications(
+        long trackId,
+        CancellationToken cancellationToken
+    );
 }

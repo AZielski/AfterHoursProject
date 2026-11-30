@@ -61,6 +61,10 @@ builder.Services.AddTransient<IDashboardService, DashboardService>();
 builder.Services.AddTransient<IUserRepository, UserRepository>();
 builder.Services.AddTransient<IAdminService, AdminService>();
 builder.Services.AddTransient<IClassificationService, ClassificationService>();
+builder.Services.AddTransient<IBaseStationsRepository, BaseStationRepository>();
+builder.Services.AddTransient<IDeviceHealthReportsRepository, DeviceHealthReportsRepository>();
+builder.Services.AddTransient<IIotDevicesRepository, IotDevicesRepository>();
+builder.Services.AddTransient<IIotService, IotService>();
 
 builder.Services.Configure<KeycloakAdminOptions>(builder.Configuration.GetSection("KeycloakAdmin"));
 builder.Services.AddHttpClient("keycloak-admin");
@@ -72,7 +76,6 @@ app.Services.GetRequiredService<IotKeyProvider>();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapIotEndpoints();
 app.MapThreatEndpoints();
 
 using (var scope = app.Services.CreateScope())

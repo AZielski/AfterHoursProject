@@ -4,6 +4,7 @@ using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Repositories.Interfaces;
+using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Repositories;
 
@@ -57,9 +58,7 @@ public class ClassificationRepository(AppDbContext ctx)
     )
     {
         var reviewed = Table.Where(c =>
-            c.Source == ClassificationSource.Officer
-            && c.BasedOnAiId != null
-            && c.CreatedAt >= from
+            c.Source == ClassificationSource.Officer && c.BasedOnAiId != null && c.CreatedAt >= from
         );
 
         var total = await reviewed.CountAsync(cancellationToken);
@@ -125,7 +124,8 @@ public class ClassificationRepository(AppDbContext ctx)
                 c.CreatedAt,
                 Description = c.Report != null ? c.Report.Description : null,
                 ThumbnailId = c.Report != null
-                    ? c.Report.MediaFiles.Where(m => m.MediaType == MediaKind.Photo)
+                    ? c
+                        .Report.MediaFiles.Where(m => m.MediaType == MediaKind.Photo)
                         .OrderBy(m => m.Id)
                         .Select(m => (long?)m.Id)
                         .FirstOrDefault()
@@ -216,5 +216,28 @@ public class ClassificationRepository(AppDbContext ctx)
 
             return true;
         });
+    }
+
+    public async Task<List<ClassificationDto>> TrackClassifications(
+        long trackId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await Table
+            .Where(c => c.TrackedObjectId == trackId)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ClassificationDto(
+                c.Id,
+                c.ThreatLevel,
+                c.ObjectType,
+                c.Source.ToString(),
+                c.Confidence,
+                c.AiModelName,
+                c.Officer != null ? c.Officer.DisplayName : null,
+                c.BasedOnAiId,
+                c.Justification,
+                c.CreatedAt
+            ))
+            .ToListAsync(cancellationToken);
     }
 }
