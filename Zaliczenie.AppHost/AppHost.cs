@@ -1,6 +1,24 @@
+using Azure.Provisioning.PostgreSql;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres").WithDataVolume().WithPgAdmin();
+var postgres = builder
+    .AddAzurePostgresFlexibleServer("postgres")
+    .RunAsContainer(c => c.WithDataVolume().WithPgAdmin())
+    // only for Azure: a tier that supports HA + a standby in another zone
+    .ConfigureInfrastructure(infra =>
+    {
+        var server = infra.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
+        server.Sku = new PostgreSqlFlexibleServerSku
+        {
+            Name = "Standard_D2ds_v5",
+            Tier = PostgreSqlFlexibleServerSkuTier.GeneralPurpose,
+        };
+        server.HighAvailability = new PostgreSqlFlexibleServerHighAvailability
+        {
+            Mode = PostgreSqlFlexibleServerHighAvailabilityMode.ZoneRedundant,
+        };
+    });
 var db = postgres.AddDatabase("zaliczeniedb");
 var kcAdminSecret = builder.AddParameter("keycloak-admin-secret", secret: true);
 

@@ -20,7 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.AddNpgsqlDbContext<AppDbContext>(
+builder.AddAzureNpgsqlDbContext<AppDbContext>(
     "zaliczeniedb",
     configureDbContextOptions: o => o.UseSnakeCaseNamingConvention()
 );

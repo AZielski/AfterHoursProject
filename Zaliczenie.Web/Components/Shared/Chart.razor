@@ -20,14 +20,25 @@
     {
         if (firstRender)
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/charts.js");
-            await module.InvokeVoidAsync("createChart", canvas,
-                new { type = Type, data = Data, options = Options ?? new { } });
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/charts.js");
+                await module.InvokeVoidAsync("createChart", canvas,
+                    new { type = Type, data = Data, options = Options ?? new { } });
+            }
+            catch
+            {
+                
+            }
             lastData = Data;
         }
         else if (module is not null && !ReferenceEquals(lastData, Data))
         {
-            await module.InvokeVoidAsync("updateChart", canvas, Data);
+            try
+            {
+                await module.InvokeVoidAsync("updateChart", canvas, Data);
+            }
+            catch { }
             lastData = Data;
         }
     }

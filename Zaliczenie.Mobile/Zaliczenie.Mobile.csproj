@@ -89,7 +89,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Zaliczenie.Contracts\Zaliczenie.Contracts.csproj" />
-    <ProjectReference Include="..\Zaliczenie.ServiceDefaults\Zaliczenie.ServiceDefaults.csproj" />
+    <!-- MAUI-specific service defaults: Zaliczenie.ServiceDefaults uses ASP.NET Core,
+         which does not exist for Android/iOS (NETSDK1082) -->
+    <ProjectReference Include="..\Zaliczenie.MauiServiceDefaults\Zaliczenie.MauiServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

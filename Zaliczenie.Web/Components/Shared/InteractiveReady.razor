@@ -8,7 +8,11 @@
     {
         if (firstRender)
         {
-            await JS.InvokeVoidAsync("markBlazorReady");
+            try
+            {
+                await JS.InvokeVoidAsync("markBlazorReady");
+            }
+            catch { }
         }
     }
 }

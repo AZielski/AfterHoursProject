@@ -262,8 +262,14 @@
         }
 
         selfRef = DotNetObjectReference.Create(this);
-        mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
-        await mapModule.InvokeVoidAsync("initMap", MapId, 52.2297, 21.0122, 12);
+
+        try
+        {
+            mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/leafletMap.js");
+            await mapModule.InvokeVoidAsync("initMap", MapId, 52.2297, 21.0122, 12);
+        }
+        catch { }
+
         mapReady = true;
 
         await LoadAsync();
@@ -313,7 +319,12 @@
     private async Task SelectAsync(PanelReportDto report)
     {
         await SelectCoreAsync(report);
-        await mapModule!.InvokeVoidAsync("highlightMarker", MapId, report.Id);
+
+        try
+        {
+            await mapModule!.InvokeVoidAsync("highlightMarker", MapId, report.Id);
+        }
+        catch { }
     }
 
     private async Task SelectCoreAsync(PanelReportDto report)
@@ -568,18 +579,26 @@
         }
     }
 
-    private Task UpsertMarkerAsync(PanelReportDto report) =>
-        mapModule!.InvokeVoidAsync("upsertReportMarker", MapId, new
+    private Task UpsertMarkerAsync(PanelReportDto report)
+    {
+        try
         {
-            id = report.Id,
-            lat = report.Latitude,
-            lng = report.Longitude,
-            color = StatusDisplay.Color(report.Status),
-            radius = report.ThreatLevel >= ThreatScale.AlertThreshold ? 15 : 9,
-            popup = $"Nr {report.Id} · {StatusDisplay.Name(report.Status)}\n" +
+            return mapModule!.InvokeVoidAsync("upsertReportMarker", MapId, new
+            {
+                id = report.Id,
+                lat = report.Latitude,
+                lng = report.Longitude,
+                color = StatusDisplay.Color(report.Status),
+                radius = report.ThreatLevel >= ThreatScale.AlertThreshold ? 15 : 9,
+                popup = $"Nr {report.Id} · {StatusDisplay.Name(report.Status)}\n" +
                     $"Zagrożenie: {(report.ThreatLevel is { } t ? $"{t} – {ThreatScale.Name(t)}" : "nieocenione")}\n" +
                     $"{report.ReportedAtUtc.ToLocalTime():dd.MM HH:mm}\n{report.Description}",
-        }, selfRef).AsTask();
+            }, selfRef).AsTask();
+        }
+        catch { }
+
+        return Task.CompletedTask;
+    }
 
     public async ValueTask DisposeAsync()
     {
