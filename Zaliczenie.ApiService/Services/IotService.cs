@@ -86,34 +86,12 @@ public class IotService(
 
     public async Task<List<TrackDto>> GetTracks(int minutes, CancellationToken cancellationToken)
     {
-        var result = await trackedObjectsRepository.GetRecentlySeen(
+        minutes = Math.Clamp(minutes, 1, 24 * 60);
+
+        return await trackedObjectsRepository.GetRecentlySeen(
             DateTime.UtcNow.AddMinutes(-minutes),
             cancellationToken
         );
-
-        return
-        [
-            .. result.Select(x => new TrackDto(
-                x.Id,
-                x.Status.ToString(),
-                x.ObjectType,
-                x.CurrentThreatLevel,
-                x.FirstSeenAt,
-                x.LastSeenAt,
-                x.TrackPoints.OrderBy(o => o.ObservedAt).Last().Latitude,
-                x.TrackPoints.OrderBy(o => o.ObservedAt).Last().Longitude,
-                x.TrackPoints.OrderBy(o => o.ObservedAt).Last().AltitudeM,
-                x.TrackPoints.OrderBy(o => o.ObservedAt).Last().SpeedMps,
-                x.TrackPoints.OrderBy(o => o.ObservedAt).Last().HeadingDeg,
-                x.TrackPoints.Count,
-                [
-                    .. x
-                        .TrackPoints.Where(p => p.Detection != null)
-                        .Select(s => s.Detection!.Device.BaseStation.Code),
-                ],
-                x.TrackPoints.Select(p => new[] { p.Latitude, p.Longitude }).ToList()
-            )),
-        ];
     }
 
     public async Task<List<ClassificationDto>> GetTracksClassifications(

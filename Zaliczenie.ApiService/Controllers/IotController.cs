@@ -13,7 +13,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     [AllowAnonymous]
     [HttpPost("/iot/messages")]
     public async Task<IActionResult> Receive(
-        [FromRoute] EncryptedEnvelope data,
+        [FromBody] EncryptedEnvelope data,
         CancellationToken cancellationToken
     )
     {
@@ -26,7 +26,8 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
                 return Created();
             }
 
-            return UnprocessableEntity();
+            // the reason helps when debugging a base station (wrong key, clock skew, replay...)
+            return UnprocessableEntity(error);
         }
         catch (Exception ex)
         {
@@ -101,13 +102,13 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     [HttpGet("/panel/iot/tracks")]
     [Authorize(AuthPolicies.Panel)]
     public async Task<IActionResult> GetTracks(
-        [FromQuery] int minutes,
+        [FromQuery] int? minutes,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            var result = await service.GetTracks(minutes, cancellationToken);
+            var result = await service.GetTracks(minutes ?? 30, cancellationToken);
 
             if (result is null)
             {

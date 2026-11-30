@@ -191,4 +191,81 @@ public static class TestData
         await db.SaveChangesAsync();
         return station;
     }
+
+    public static async Task<BaseStation> StationAsync(
+        this AppDbContext db,
+        string code,
+        string name = "Stacja testowa",
+        params DeviceStatus[] deviceStatuses
+    )
+    {
+        var station = await db.StationWithDevicesAsync(deviceStatuses);
+        station.Code = code;
+        station.Name = name;
+        await db.SaveChangesAsync();
+        return station;
+    }
+
+    public static async Task<DeviceHealthReport> HealthReportAsync(
+        this AppDbContext db,
+        IotDevice device,
+        DateTime testedAt,
+        HealthStatus status = HealthStatus.Ok,
+        string? errorCode = null,
+        float? temperatureC = 20,
+        string? details = null
+    )
+    {
+        var report = new DeviceHealthReport
+        {
+            DeviceId = device.Id,
+            TestedAt = testedAt,
+            Status = status,
+            PowerOk = true,
+            TemperatureC = temperatureC,
+            LatencyMs = 10,
+            ErrorCode = errorCode,
+            Details = details,
+        };
+        db.DeviceHealthReports.Add(report);
+        await db.SaveChangesAsync();
+        return report;
+    }
+
+    /// <summary>
+    /// Adds a point to a track. With <paramref name="detectedBy"/> it comes from that sensor;
+    /// otherwise from a resident's report, because the database requires every point
+    /// to have a source (ck_track_points_source).
+    /// </summary>
+    public static async Task<TrackPoint> TrackPointAsync(
+        this AppDbContext db,
+        TrackedObject track,
+        DateTime observedAt,
+        double latitude,
+        double longitude,
+        IotDevice? detectedBy = null
+    )
+    {
+        Report? sourceReport = detectedBy is null
+            ? await db.ReportAsync(await db.UserAsync(), reportedAt: observedAt)
+            : null;
+
+        var point = new TrackPoint
+        {
+            TrackedObjectId = track.Id,
+            ObservedAt = observedAt,
+            Latitude = latitude,
+            Longitude = longitude,
+            AltitudeM = 80,
+            SpeedMps = 12,
+            HeadingDeg = 90,
+            Detection = detectedBy is null
+                ? null
+                : new SensorDetection { DeviceId = detectedBy.Id, DetectedAt = observedAt },
+            ReportId = sourceReport?.Id,
+        };
+        db.TrackPoints.Add(point);
+        await db.SaveChangesAsync();
+        return point;
+    }
 }
