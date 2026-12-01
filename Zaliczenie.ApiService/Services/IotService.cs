@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Dto;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Iot;
 using Zaliczenie.ApiService.Repositories.Interfaces;
 using Zaliczenie.ApiService.Services.Interfaces;
@@ -22,14 +23,14 @@ public class IotService(
 {
     private static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(2);
 
-    public async Task<string?> TryReceive(
+    public async Task<IotServiceResultStatus> TryReceive(
         EncryptedEnvelope data,
         CancellationToken cancellationToken
     )
     {
         if ((DateTime.UtcNow - data.SentAtUtc.ToUniversalTime()).Duration() > MaxClockSkew)
         {
-            return "Znacznik czasu poza dopuszczalnym oknem (±2 min).";
+            return IotServiceResultStatus.BadTime;
         }
 
         try
@@ -39,7 +40,7 @@ public class IotService(
                 IotMessageTypes.Register => await RegisterMessage(data, cancellationToken),
                 IotMessageTypes.Telemetry => await TelemetryMessage(data, cancellationToken),
                 IotMessageTypes.Health => await HealthMessage(data, cancellationToken),
-                _ => $"Nieznany typ wiadomości: {data.MessageType}.",
+                _ => IotServiceResultStatus.UknownMessageType,
             };
         }
         catch (CryptographicException ex)
@@ -52,7 +53,7 @@ public class IotService(
                 ex.Message
             );
 
-            return "Nie można odszyfrować wiadomości — nieprawidłowy klucz albo dane zmienione w transmisji.";
+            return IotServiceResultStatus.CannotDecipher;
         }
         catch (FormatException ex)
         {
@@ -63,7 +64,7 @@ public class IotService(
                 data.MessageType
             );
 
-            return "Nieprawidłowe kodowanie Base64.";
+            return IotServiceResultStatus.NotCorrectFormat;
         }
     }
 
@@ -134,7 +135,7 @@ public class IotService(
         ];
     }
 
-    private async Task<string?> RegisterMessage(
+    private async Task<IotServiceResultStatus> RegisterMessage(
         EncryptedEnvelope data,
         CancellationToken cancellationToken
     )
@@ -143,20 +144,20 @@ public class IotService(
 
         if (registration.StationCode != data.SenderId)
         {
-            return "Kod stacji nie zgadza się z nadawcą.";
+            return IotServiceResultStatus.BadRequest;
         }
 
         if (!replayGuard.TryRegister(data.SenderId, data.Nonce))
         {
-            return "Powtórzona wiadomość.";
+            return IotServiceResultStatus.Conflict;
         }
 
         await ingestion.RegisterStationAsync(registration, cancellationToken);
 
-        return null;
+        return IotServiceResultStatus.Ok;
     }
 
-    private async Task<string?> TelemetryMessage(
+    private async Task<IotServiceResultStatus> TelemetryMessage(
         EncryptedEnvelope data,
         CancellationToken cancellationToken
     )
@@ -165,18 +166,18 @@ public class IotService(
 
         if (!replayGuard.TryRegister(data.SenderId, data.Nonce))
         {
-            return "Powtórzona wiadomość.";
+            return IotServiceResultStatus.Conflict;
         }
 
         if (!await ingestion.SaveTelemetryAsync(data, telemetry, cancellationToken))
         {
-            return "Nieznane urządzenie — stacja musi się najpierw zarejestrować.";
+            return IotServiceResultStatus.BadRequest;
         }
 
-        return null;
+        return IotServiceResultStatus.Ok;
     }
 
-    private async Task<string?> HealthMessage(
+    private async Task<IotServiceResultStatus> HealthMessage(
         EncryptedEnvelope data,
         CancellationToken cancellationToken
     )
@@ -185,14 +186,14 @@ public class IotService(
 
         if (!replayGuard.TryRegister(data.SenderId, data.Nonce))
         {
-            return "Powtórzona wiadomość.";
+            return IotServiceResultStatus.Conflict;
         }
 
         if (!await ingestion.SaveHealthAsync(data.SenderId, health, cancellationToken))
         {
-            return "Nieznane urządzenie — stacja musi się najpierw zarejestrować.";
+            return IotServiceResultStatus.BadRequest;
         }
 
-        return null;
+        return IotServiceResultStatus.Ok;
     }
 }

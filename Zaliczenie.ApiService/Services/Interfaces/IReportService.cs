@@ -1,4 +1,5 @@
 using Zaliczenie.ApiService.Auth;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Services.Interfaces;
@@ -21,13 +22,13 @@ public interface IReportService
         CancellationToken cancellationToken
     );
     Task<IEnumerable<PanelReportDto>> GetPanelReport(int take, CancellationToken cancellationToken);
-    Task<(CreateReportResponse? data, string? reason)> TryCreateReport(
+    Task<(CreateReportResponse? data, ReportServiceResultStatus reason)> TryCreateReport(
         string metadata,
         IFormFile file,
         CurrentUserService currentUser,
         CancellationToken cancellationToken
     );
-    Task<string?> ChangeStatus(
+    Task<ReportServiceResultStatus> ChangeStatus(
         long id,
         ChangeReportStatusRequest request,
         CurrentUserService currentUser,

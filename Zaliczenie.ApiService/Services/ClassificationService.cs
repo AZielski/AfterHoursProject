@@ -58,7 +58,7 @@ public class ClassificationService(
             .ToList();
     }
 
-    public async Task<(ReviewOutcome outcome, string? error)> Review(
+    public async Task<ReviewOutcome> Review(
         long id,
         OfficerReviewRequest request,
         CurrentUserService currentUser,
@@ -69,14 +69,14 @@ public class ClassificationService(
 
         if (ai is null)
         {
-            return (ReviewOutcome.NotFound, null);
+            return ReviewOutcome.NotFound;
         }
 
         var error = ClassificationRules.Validate(ai.ThreatLevel, request);
 
         if (error is not null)
         {
-            return (ReviewOutcome.Invalid, error);
+            return ReviewOutcome.Invalid;
         }
 
         var me = await currentUser.GetOrCreateAsync(cancellationToken);
@@ -96,10 +96,7 @@ public class ClassificationService(
 
         if (!await classificationRepository.TryAddOfficerReview(review, cancellationToken))
         {
-            return (
-                ReviewOutcome.AlreadyReviewed,
-                "Ta klasyfikacja została już oceniona przez innego oficera."
-            );
+            return ReviewOutcome.AlreadyReviewed;
         }
 
         await auditLogRepository.AddAuditLog(
@@ -124,7 +121,7 @@ public class ClassificationService(
         await ApplyOfficerDecisionAsync(review, cancellationToken);
         await hub.Clients.All.ClassificationReviewed(id);
 
-        return (ReviewOutcome.Reviewed, null);
+        return ReviewOutcome.Reviewed;
     }
 
     private async Task ApplyOfficerDecisionAsync(

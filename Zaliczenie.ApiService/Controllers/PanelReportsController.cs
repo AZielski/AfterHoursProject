@@ -1,3 +1,4 @@
+using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,10 @@ public sealed class PanelReportsController(
 ) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<PanelReportDto>>> GetAll(
         [FromQuery] int? take,
         CancellationToken cancellationToken
@@ -46,11 +51,16 @@ public sealed class PanelReportsController(
                 ex.Message
             );
         }
-
-        return Problem();
+        return Problem("Unhandled exception occured.");
     }
 
     [HttpPost("{id:long}/status")]
+    [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> ChangeStatus(
         long id,
         ChangeReportStatusRequest request,
@@ -61,12 +71,22 @@ public sealed class PanelReportsController(
         {
             var result = await service.ChangeStatus(id, request, currentUser, cancellationToken);
 
-            if (result is null)
+            return result switch
             {
-                return Ok();
-            }
-
-            return Conflict(result);
+                Enums.ReportServiceResultStatus.NotFound => NotFound("Report not found."),
+                Enums.ReportServiceResultStatus.UknownStatus => BadRequest("Uknown status"),
+                Enums.ReportServiceResultStatus.ChangedInMeantime => Conflict(
+                    "Status changed while processing request."
+                ),
+                Enums.ReportServiceResultStatus.CannotTransition => BadRequest(
+                    "Cannot transition to given state."
+                ),
+                Enums.ReportServiceResultStatus.RequiredDescription => BadRequest(
+                    "Require description."
+                ),
+                Enums.ReportServiceResultStatus.OK => throw new NotImplementedException(),
+                _ => Problem("Unhandled exception occured."),
+            };
         }
         catch (Exception ex)
         {
@@ -76,7 +96,6 @@ public sealed class PanelReportsController(
                 ex.Message
             );
         }
-
-        return Problem();
+        return Problem("Unhandled exception occured.");
     }
 }

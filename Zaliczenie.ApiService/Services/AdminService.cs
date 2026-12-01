@@ -2,6 +2,7 @@ using System.Text.Json;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data.Entities;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Repositories.Interfaces;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.Contracts;
@@ -32,23 +33,25 @@ public class AdminService(
             members[r] = await keycloakAdmin.GetUserIdsInRoleAsync(r, cancellationToken);
         }
 
-        return users
-            .Select(user => new AdminUserDto(
-                user.Id,
-                user.ExternalSubject,
-                user.DisplayName ?? user.Email ?? user.ExternalSubject,
-                user.Email,
-                NoPesel,
-                user.IsActive,
-                user.CreatedAt,
-                user.LastLoginAt,
-                [.. AppRoles.Manageable.Where(r => members[r].Contains(user.ExternalSubject))]
-            ))
-            .Where(u => role is null || u.Roles.Contains(role))
-            .ToList();
+        return
+        [
+            .. users
+                .Select(user => new AdminUserDto(
+                    user.Id,
+                    user.ExternalSubject,
+                    user.DisplayName ?? user.Email ?? user.ExternalSubject,
+                    user.Email,
+                    NoPesel,
+                    user.IsActive,
+                    user.CreatedAt,
+                    user.LastLoginAt,
+                    [.. AppRoles.Manageable.Where(r => members[r].Contains(user.ExternalSubject))]
+                ))
+                .Where(u => role is null || u.Roles.Contains(role)),
+        ];
     }
 
-    public async Task<(bool isSuccess, string reason)> TrySetUserActive(
+    public async Task<AdminServiceResultStatus> TrySetUserActive(
         Guid id,
         SetActiveRequest activeRequest,
         CancellationToken cancellationToken
@@ -58,14 +61,14 @@ public class AdminService(
 
         if (user is null)
         {
-            return (false, "User not found.");
+            return AdminServiceResultStatus.NotFound;
         }
 
         var me = await currentUserService.GetOrCreateAsync(cancellationToken);
 
         if (user.Id == me.Id && !activeRequest.IsActive)
         {
-            return (false, "You cannot block yourself.");
+            return AdminServiceResultStatus.Conflict;
         }
 
         await keycloakAdmin.SetEnabledAsync(
@@ -88,10 +91,10 @@ public class AdminService(
             cancellationToken
         );
 
-        return (true, string.Empty);
+        return AdminServiceResultStatus.Ok;
     }
 
-    public async Task<(bool isSuccess, string reason)> TrySetUserRole(
+    public async Task<AdminServiceResultStatus> TrySetUserRole(
         Guid id,
         SetRolesRequest rolesRequest,
         CancellationToken cancellationToken
@@ -101,21 +104,21 @@ public class AdminService(
 
         if (wanted.Any(r => !AppRoles.Manageable.Contains(r)))
         {
-            return (false, "Unknown or unmanageable role.");
+            return AdminServiceResultStatus.BadRequest;
         }
 
         var user = await repository.GetById(id, cancellationToken);
 
         if (user is null)
         {
-            return (false, "User not found.");
+            return AdminServiceResultStatus.NotFound;
         }
 
         var me = await currentUserService.GetOrCreateAsync(cancellationToken);
 
         if (user.Id == me.Id && !wanted.Contains(AppRoles.Admin))
         {
-            return (false, "You cannot remove Admin rights from yourself.");
+            return AdminServiceResultStatus.Conflict;
         }
 
         var current = (
@@ -142,6 +145,6 @@ public class AdminService(
             cancellationToken
         );
 
-        return (true, string.Empty);
+        return AdminServiceResultStatus.Ok;
     }
 }

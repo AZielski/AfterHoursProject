@@ -172,7 +172,10 @@ public class ReportService(
         ];
     }
 
-    public async Task<(CreateReportResponse? data, string? reason)> TryCreateReport(
+    public async Task<(
+        CreateReportResponse? data,
+        ReportServiceResultStatus reason
+    )> TryCreateReport(
         string metadata,
         IFormFile file,
         CurrentUserService currentUser,
@@ -190,32 +193,29 @@ public class ReportService(
         }
         catch (JsonException)
         {
-            return new(null, "Incorrect metadata format.");
+            return new(null, ReportServiceResultStatus.IncorrectMetadataFormat);
         }
 
         if (meta is null)
         {
-            return new(null, "No metadata.");
+            return new(null, ReportServiceResultStatus.NoMetadata);
         }
 
         var errors = Validate(meta);
 
         if (errors.Count > 0)
         {
-            return new(
-                null,
-                "Validation did not passed incorrect metadata.\n" + JsonSerializer.Serialize(errors)
-            );
+            return new(null, ReportServiceResultStatus.IncorrectMetadataFormat);
         }
 
         if (file.Length == 0)
         {
-            return new(null, "File is empty.");
+            return new(null, ReportServiceResultStatus.FileIsEmpty);
         }
 
         if (!AllowedTypes.TryGetValue(file.ContentType, out var type))
         {
-            return new(null, $"Nieobsługiwany typ pliku: {file.ContentType}.");
+            return new(null, ReportServiceResultStatus.UnhandledFileFormat);
         }
 
         var me = await currentUser.GetOrCreateAsync(cancellationToken);
@@ -241,7 +241,7 @@ public class ReportService(
                     existing.ReceivedAt,
                     AlreadyExisted: true
                 ),
-                null
+                ReportServiceResultStatus.OK
             );
         }
 
@@ -262,10 +262,7 @@ public class ReportService(
                 stored.Sha256
             );
 
-            return new(
-                null,
-                "Suma kontrolna pliku się nie zgadza — plik uszkodził się w transmisji. Wyślij ponownie."
-            );
+            return new(null, ReportServiceResultStatus.ControlSumDoesNotMatch);
         }
 
         var report = new Report
@@ -352,11 +349,11 @@ public class ReportService(
                 report.ReceivedAt,
                 AlreadyExisted: false
             ),
-            null
+            ReportServiceResultStatus.OK
         );
     }
 
-    public async Task<string?> ChangeStatus(
+    public async Task<ReportServiceResultStatus> ChangeStatus(
         long id,
         ChangeReportStatusRequest request,
         CurrentUserService currentUser,
@@ -367,23 +364,23 @@ public class ReportService(
             !Enum.TryParse<ReportStatus>(request.NewStatus, out var newStatus)
             || !Enum.TryParse<ReportStatus>(request.ExpectedStatus, out var expectedStatus)
         )
-            return "Nieznany status.";
+            return ReportServiceResultStatus.UknownStatus;
 
         var report = await reportRepository.GetById(id, cancellationToken);
 
         if (report is null)
         {
-            return "Not found";
+            return ReportServiceResultStatus.NotFound;
         }
 
         if (report.Status != expectedStatus)
         {
-            return $"Status zgłoszenia zmienił się w międzyczasie (teraz: {report.Status}). Odśwież listę.";
+            return ReportServiceResultStatus.ChangedInMeantime;
         }
 
         if (!ReportStatusTransitions.CanTransition(report.Status, newStatus))
         {
-            return $"Niedozwolona zmiana statusu: {report.Status} → {newStatus}.";
+            return ReportServiceResultStatus.CannotTransition;
         }
 
         if (
@@ -391,7 +388,7 @@ public class ReportService(
             && string.IsNullOrWhiteSpace(request.Comment)
         )
         {
-            return "Ta decyzja wymaga uzasadnienia.";
+            return ReportServiceResultStatus.RequiredDescription;
         }
 
         var me = await currentUser.GetOrCreateAsync(cancellationToken);
@@ -455,7 +452,7 @@ public class ReportService(
             me.Id
         );
 
-        return null;
+        return ReportServiceResultStatus.OK;
     }
 
     private static Dictionary<string, string[]> Validate(CreateReportMetadata m)

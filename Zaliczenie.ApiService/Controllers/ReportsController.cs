@@ -1,7 +1,9 @@
+using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -18,6 +20,7 @@ public class ReportsController(
 ) : ControllerBase
 {
     private const long MaxUploadBytes = 40L * 1024 * 1024;
+    private const string UnhandledException = "Unhandled exception occured";
     private const string ExceptionMessage =
         "Something went wrong during request processing with message {ExceptionMessage}";
 
@@ -25,7 +28,12 @@ public class ReportsController(
     [Authorize(Policy = AuthPolicies.Resident)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxUploadBytes)]
-    public async Task<IActionResult> Create(
+    [ProducesResponseType(typeof(CreateReportResponse), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.UnsupportedMediaType)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    public async Task<ActionResult<CreateReportResponse>> Create(
         [FromForm] string metadata,
         IFormFile file,
         CancellationToken cancellationToken
@@ -33,33 +41,40 @@ public class ReportsController(
     {
         try
         {
-            (CreateReportResponse? data, string? reason) = await service.TryCreateReport(
-                metadata,
-                file,
-                currentUser,
-                cancellationToken
-            );
+            (CreateReportResponse? data, ReportServiceResultStatus reason) =
+                await service.TryCreateReport(metadata, file, currentUser, cancellationToken);
 
-            if (data != null)
+            return reason switch
             {
-                // a retried upload of the same report returns the existing one
-                return data.AlreadyExisted
-                    ? Ok(data)
-                    : CreatedAtAction(nameof(GetDetails), new { id = data.Id }, data);
-            }
-
-            return BadRequest(reason);
+                ReportServiceResultStatus.OK => Ok(data),
+                ReportServiceResultStatus.IncorrectMetadataFormat => BadRequest(
+                    "Incorrect metadata format"
+                ),
+                ReportServiceResultStatus.NoMetadata => BadRequest("No metadata."),
+                ReportServiceResultStatus.FileIsEmpty => BadRequest("File is empty"),
+                ReportServiceResultStatus.UnhandledFileFormat => Problem(
+                    detail: "Unhandled file format.",
+                    statusCode: (int)HttpStatusCode.UnsupportedMediaType
+                ),
+                ReportServiceResultStatus.ControlSumDoesNotMatch => BadRequest(
+                    "File does not match it's controll sum."
+                ),
+                _ => Problem(UnhandledException),
+            };
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, ex.Message);
+            return Problem(UnhandledException);
         }
-
-        return Problem();
     }
 
     [HttpGet("mine")]
     [Authorize(Policy = AuthPolicies.Resident)]
+    [ProducesResponseType(typeof(List<ReportSummaryDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<ReportSummaryDto>>> GetMine(
         CancellationToken cancellationToken
     )
@@ -78,13 +93,16 @@ public class ReportsController(
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, ex.Message);
+            return Problem(UnhandledException);
         }
-
-        return Problem();
     }
 
     [HttpGet("{id:long}")]
     [Authorize(Policy = AuthPolicies.Resident)]
+    [ProducesResponseType(typeof(ReportDetailsDto), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<ReportDetailsDto>> GetDetails(
         long id,
         CancellationToken cancellationToken
@@ -104,13 +122,16 @@ public class ReportsController(
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, ex.Message);
+            return Problem(UnhandledException);
         }
-
-        return Problem();
     }
 
     [HttpGet("{id:long}/media/{mediaId:long}")]
     [Authorize]
+    [ProducesResponseType(typeof(FileStreamResult), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetMedia(
         long id,
         long mediaId,
@@ -131,8 +152,7 @@ public class ReportsController(
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, ex.Message);
+            return Problem(UnhandledException);
         }
-
-        return Problem();
     }
 }

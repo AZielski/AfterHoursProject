@@ -1,3 +1,4 @@
+using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,10 @@ public sealed class PanelDasboardController(
 ) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<PanelReportDto>>> GetAll(
         CancellationToken cancellationToken,
         [FromQuery] int hours = 24
@@ -42,7 +47,6 @@ public sealed class PanelDasboardController(
                 ex.Message
             );
         }
-
-        return Problem();
+        return Problem("Unhandled exception occured.");
     }
 }

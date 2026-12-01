@@ -1,3 +1,4 @@
+using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,10 @@ public sealed class PanelClassificationsController(
 ) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(List<ClassificationQueueItemDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<ClassificationQueueItemDto>>> GetQueue(
         [FromQuery] string state = "pending",
         [FromQuery] string? source = null,
@@ -28,7 +33,14 @@ public sealed class PanelClassificationsController(
     {
         try
         {
-            return Ok(await service.GetQueue(state, source, cancellationToken));
+            var result = await service.GetQueue(state, source, cancellationToken);
+
+            if (result is null)
+            {
+                return NotFound($"Queue for state: {state} and source: {source} not found.");
+            }
+
+            return Ok(result);
         }
         catch (Exception ex)
         {
@@ -38,11 +50,16 @@ public sealed class PanelClassificationsController(
                 ex.Message
             );
         }
-
-        return Problem();
+        return Problem("Unhandled exception occured.");
     }
 
     [HttpPost("{id:long}/review")]
+    [ProducesResponseType((int)HttpStatusCode.NoContent)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> Review(
         long id,
         OfficerReviewRequest request,
@@ -51,27 +68,15 @@ public sealed class PanelClassificationsController(
     {
         try
         {
-            var (outcome, error) = await service.Review(
-                id,
-                request,
-                currentUser,
-                cancellationToken
-            );
+            var outcome = await service.Review(id, request, currentUser, cancellationToken);
 
             return outcome switch
             {
                 ReviewOutcome.Reviewed => NoContent(),
-                ReviewOutcome.NotFound => NotFound(),
-                ReviewOutcome.Invalid => ValidationProblem(
-                    new ValidationProblemDetails(
-                        new Dictionary<string, string[]> { ["level"] = [error!] }
-                    )
-                ),
-                ReviewOutcome.AlreadyReviewed => Problem(
-                    detail: error,
-                    statusCode: StatusCodes.Status409Conflict
-                ),
-                _ => Problem(),
+                ReviewOutcome.NotFound => NotFound("Not found"),
+                ReviewOutcome.Invalid => BadRequest("One or more validation error occured."),
+                ReviewOutcome.AlreadyReviewed => Conflict("Already reviewed."),
+                _ => Problem("Unhandled exception occured."),
             };
         }
         catch (Exception ex)
@@ -82,7 +87,6 @@ public sealed class PanelClassificationsController(
                 ex.Message
             );
         }
-
-        return Problem();
+        return Problem("Unhandled exception occured.");
     }
 }

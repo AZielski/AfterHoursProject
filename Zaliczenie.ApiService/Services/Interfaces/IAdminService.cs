@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.Contracts;
 
 namespace Zaliczenie.ApiService.Services.Interfaces;
@@ -9,12 +10,12 @@ public interface IAdminService
         string? role,
         CancellationToken cancellationToken
     );
-    Task<(bool isSuccess, string reason)> TrySetUserActive(
+    Task<AdminServiceResultStatus> TrySetUserActive(
         Guid id,
         SetActiveRequest activeRequest,
         CancellationToken cancellationToken
     );
-    Task<(bool isSuccess, string reason)> TrySetUserRole(
+    Task<AdminServiceResultStatus> TrySetUserRole(
         Guid id,
         SetRolesRequest rolesRequest,
         CancellationToken cancellationToken

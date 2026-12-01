@@ -12,7 +12,7 @@ public interface IClassificationService
         CancellationToken cancellationToken
     );
 
-    Task<(ReviewOutcome outcome, string? error)> Review(
+    Task<ReviewOutcome> Review(
         long id,
         OfficerReviewRequest request,
         CurrentUserService currentUser,
