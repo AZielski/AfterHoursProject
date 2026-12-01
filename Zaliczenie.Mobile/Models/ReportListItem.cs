@@ -16,13 +16,14 @@ public class ReportListItem
     public string ReportedAtText => ReportedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public string LocationText => $"{Latitude:F5}, {Longitude:F5}";
 
-    public static ReportListItem FromDto(ReportSummaryDto dto) => new()
-    {
-        Id = dto.Id,
-        ReportedAtUtc = dto.ReportedAtUtc,
-        Status = ReportStatusExtensions.Parse(dto.Status),
-        Latitude = dto.Latitude,
-        Longitude = dto.Longitude,
-        Description = dto.Description,
-    };
+    public static ReportListItem FromDto(ReportSummaryDto dto) =>
+        new()
+        {
+            Id = dto.Id,
+            ReportedAtUtc = dto.ReportedAtUtc,
+            Status = ReportStatusExtensions.Parse(dto.Status),
+            Latitude = dto.Latitude,
+            Longitude = dto.Longitude,
+            Description = dto.Description,
+        };
 }

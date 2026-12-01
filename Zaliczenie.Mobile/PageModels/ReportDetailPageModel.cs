@@ -1,15 +1,17 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using System.Collections.ObjectModel;
 using Zaliczenie.Contracts;
 using Zaliczenie.Mobile.Exceptions;
 using Zaliczenie.Mobile.Models;
 
 namespace Zaliczenie.Mobile.PageModels;
 
-public partial class ReportDetailPageModel(ReportsApiClient api, ILogger<ReportDetailPageModel> logger)
-    : ObservableObject, IQueryAttributable
+public partial class ReportDetailPageModel(
+    ReportsApiClient api,
+    ILogger<ReportDetailPageModel> logger
+) : ObservableObject, IQueryAttributable
 {
     private long reportId;
     private MediaInfoDto? media;
@@ -76,7 +78,9 @@ public partial class ReportDetailPageModel(ReportsApiClient api, ILogger<ReportD
             };
 
             ReceivedAtText = dto.ReceivedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
-            AccuracyText = dto.GpsAccuracyMeters is { } accuracy ? $"±{accuracy:F0} m" : "brak danych";
+            AccuracyText = dto.GpsAccuracyMeters is { } accuracy
+                ? $"±{accuracy:F0} m"
+                : "brak danych";
 
             History.Clear();
 
@@ -125,7 +129,9 @@ public partial class ReportDetailPageModel(ReportsApiClient api, ILogger<ReportD
         try
         {
             var path = await api.DownloadMediaToCacheAsync(reportId, media.Id, media.MimeType);
-            await Launcher.Default.OpenAsync(new OpenFileRequest("Nagranie zgłoszenia", new ReadOnlyFile(path)));
+            await Launcher.Default.OpenAsync(
+                new OpenFileRequest("Nagranie zgłoszenia", new ReadOnlyFile(path))
+            );
         }
         catch (ReportsApiException ex)
         {

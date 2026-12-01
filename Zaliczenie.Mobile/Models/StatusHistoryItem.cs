@@ -14,10 +14,11 @@ public sealed class StatusHistoryItem
     public string ChangedAtText => ChangedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public bool HasComment => !string.IsNullOrWhiteSpace(Comment);
 
-    public static StatusHistoryItem FromDto(StatusHistoryEntryDto dto) => new()
-    {
-        Status = ReportStatusExtensions.Parse(dto.Status),
-        ChangedAtUtc = dto.ChangedAtUtc,
-        Comment = dto.Comment,
-    };
+    public static StatusHistoryItem FromDto(StatusHistoryEntryDto dto) =>
+        new()
+        {
+            Status = ReportStatusExtensions.Parse(dto.Status),
+            ChangedAtUtc = dto.ChangedAtUtc,
+            Comment = dto.Comment,
+        };
 }

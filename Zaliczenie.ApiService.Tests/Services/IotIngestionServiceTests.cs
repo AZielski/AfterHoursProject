@@ -151,14 +151,19 @@ public class IotIngestionServiceTests(PostgresFixture postgres) : IAsyncLifetime
         await Service()
             .SaveTelemetryAsync(Envelope(radar.SerialNumber, telemetry), telemetry, default);
 
-        await storage.Received(1).SaveAsync(Arg.Any<Stream>(), ".iotenc", Arg.Any<CancellationToken>());
+        await storage
+            .Received(1)
+            .SaveAsync(Arg.Any<Stream>(), ".iotenc", Arg.Any<CancellationToken>());
         await using var check = database.NewContext();
         var segment = await check.SensorDataSegments.SingleAsync();
         Assert.Equal("local://segment", segment.StorageUri);
         Assert.Equal("AES-256-GCM", segment.EncryptionAlgo);
         using var metadata = System.Text.Json.JsonDocument.Parse(segment.Metadata!);
         Assert.Equal(2, metadata.RootElement.GetProperty("detections").GetInt32());
-        Assert.All(await check.SensorDetections.ToListAsync(), d => Assert.Equal(segment.Id, d.SegmentId));
+        Assert.All(
+            await check.SensorDetections.ToListAsync(),
+            d => Assert.Equal(segment.Id, d.SegmentId)
+        );
     }
 
     [Fact]
@@ -172,7 +177,8 @@ public class IotIngestionServiceTests(PostgresFixture postgres) : IAsyncLifetime
 
         await using var check = database.NewContext();
         Assert.Equal(DeviceStatus.Online, (await check.IotDevices.SingleAsync()).Status);
-        await hub.Clients.All.Received(1)
+        await hub
+            .Clients.All.Received(1)
             .DeviceStatusChanged(Arg.Is<IotDeviceDto>(d => d.Status == "Online"));
     }
 
@@ -207,7 +213,8 @@ public class IotIngestionServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(expected, (await check.IotDevices.SingleAsync()).Status);
         var report = await check.DeviceHealthReports.SingleAsync();
         Assert.Contains("opis", report.Details);
-        await hub.Clients.All.Received(changed ? 1 : 0)
+        await hub
+            .Clients.All.Received(changed ? 1 : 0)
             .DeviceStatusChanged(Arg.Any<IotDeviceDto>());
     }
 

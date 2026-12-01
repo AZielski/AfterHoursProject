@@ -38,10 +38,7 @@ public class AlertRepositoryTests(PostgresFixture postgres)
         await using var db = database.NewContext();
         var open = (await new AlertRepository(db).GetOpen(default)).ToList();
 
-        Assert.Equal(
-            [fresh.Id, acknowledged.Id],
-            open.Select(a => a.Id).Order()
-        );
+        Assert.Equal([fresh.Id, acknowledged.Id], open.Select(a => a.Id).Order());
         Assert.All(open, a => Assert.Equal(report.Id, a.Classification.ReportId));
     }
 
@@ -111,7 +108,10 @@ public class AlertRepositoryTests(PostgresFixture postgres)
     {
         var database = await postgres.CreateDatabaseAsync();
         await using var db = database.NewContext();
-        var ai = await db.AiClassificationAsync(await db.ReportAsync(await db.UserAsync()), level: 3);
+        var ai = await db.AiClassificationAsync(
+            await db.ReportAsync(await db.UserAsync()),
+            level: 3
+        );
         var older = await db.AlertAsync(ai);
         var newer = await db.AlertAsync(ai, acknowledged: true);
         var closed = await db.AlertAsync(ai, resolved: true);

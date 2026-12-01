@@ -1,4 +1,5 @@
 using Zaliczenie.ApiService.Services.Interfaces;
+
 namespace Zaliczenie.ApiService.Iot;
 
 public sealed class DeviceWatchdog(

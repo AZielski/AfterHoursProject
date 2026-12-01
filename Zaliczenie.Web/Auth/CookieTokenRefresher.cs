@@ -40,7 +40,9 @@ public static class CookieTokenRefresher
         if (tokens is null)
         {
             context.RejectPrincipal();
-            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            await context.HttpContext.SignOutAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme
+            );
             return;
         }
 

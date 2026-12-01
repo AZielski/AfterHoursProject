@@ -1,40 +1,44 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
-             x:Class="Zaliczenie.Mobile.Pages.LoginPage"
-             x:DataType="pm:LoginPageModel"
-             Shell.NavBarIsVisible="False">
+<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+  xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+  x:Class="Zaliczenie.Mobile.Pages.LoginPage"
+  x:DataType="pm:LoginPageModel"
+  Shell.NavBarIsVisible="False"
+>
+  <ContentPage.Behaviors>
+    <toolkit:EventToCommandBehavior EventName="Appearing" Command="{Binding AppearingCommand}" />
+  </ContentPage.Behaviors>
 
-    <ContentPage.Behaviors>
-        <toolkit:EventToCommandBehavior EventName="Appearing"
-                                        Command="{Binding AppearingCommand}"/>
-    </ContentPage.Behaviors>
+  <VerticalStackLayout Padding="32" Spacing="20" VerticalOptions="Center">
+    <Label
+      Text="Zgłaszanie dronów"
+      FontSize="28"
+      FontAttributes="Bold"
+      HorizontalOptions="Center"
+    />
+    <Label
+      Text="Aby wysłać zgłoszenie, potwierdź swoją tożsamość."
+      HorizontalTextAlignment="Center"
+    />
 
-    <VerticalStackLayout Padding="32"
-                         Spacing="20"
-                         VerticalOptions="Center">
-        <Label Text="Zgłaszanie dronów"
-               FontSize="28"
-               FontAttributes="Bold"
-               HorizontalOptions="Center"/>
-        <Label Text="Aby wysłać zgłoszenie, potwierdź swoją tożsamość."
-               HorizontalTextAlignment="Center"/>
+    <Button Text="Zaloguj przez mObywatel" Command="{Binding LoginCommand}" />
 
-        <Button Text="Zaloguj przez mObywatel"
-                Command="{Binding LoginCommand}"/>
+    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+    <Label
+      Text="{Binding ErrorMessage}"
+      IsVisible="{Binding HasError}"
+      TextColor="#B91C1C"
+      HorizontalTextAlignment="Center"
+    />
 
-        <ActivityIndicator IsRunning="{Binding IsBusy}"
-                           IsVisible="{Binding IsBusy}"/>
-        <Label Text="{Binding ErrorMessage}"
-               IsVisible="{Binding HasError}"
-               TextColor="#B91C1C"
-               HorizontalTextAlignment="Center"/>
-
-        <Label Text="Środowisko testowe: mObywatel jest symulowany przez Keycloak."
-               FontSize="12"
-               TextColor="Gray"
-               HorizontalTextAlignment="Center"/>
-    </VerticalStackLayout>
+    <Label
+      Text="Środowisko testowe: mObywatel jest symulowany przez Keycloak."
+      FontSize="12"
+      TextColor="Gray"
+      HorizontalTextAlignment="Center"
+    />
+  </VerticalStackLayout>
 </ContentPage>

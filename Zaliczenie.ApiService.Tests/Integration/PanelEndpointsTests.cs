@@ -9,8 +9,10 @@ namespace Zaliczenie.ApiService.Tests.Integration;
 [Trait("Category", "Integration")]
 public class PanelEndpointsTests(ApiFactory api)
 {
-    private static ClassifyReportRequest Classify(int level, string justification = "Dron nad szkołą.") =>
-        new(level, "drone", justification, null);
+    private static ClassifyReportRequest Classify(
+        int level,
+        string justification = "Dron nad szkołą."
+    ) => new(level, "drone", justification, null);
 
     // ---------- Threats: classifications and alerts ----------
 
@@ -40,11 +42,15 @@ public class PanelEndpointsTests(ApiFactory api)
 
         Assert.Equal(
             HttpStatusCode.NoContent,
-            (await operatorClient.PostAsync($"/panel/alerts/{alert.Id}/acknowledge", null)).StatusCode
+            (
+                await operatorClient.PostAsync($"/panel/alerts/{alert.Id}/acknowledge", null)
+            ).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.Conflict,
-            (await operatorClient.PostAsync($"/panel/alerts/{alert.Id}/acknowledge", null)).StatusCode
+            (
+                await operatorClient.PostAsync($"/panel/alerts/{alert.Id}/acknowledge", null)
+            ).StatusCode
         );
 
         // Resolving needs an officer.
@@ -76,7 +82,9 @@ public class PanelEndpointsTests(ApiFactory api)
             ).StatusCode
         );
 
-        var all = await operatorClient.GetFromJsonAsync<List<AlertDto>>("/panel/alerts?openOnly=false");
+        var all = await operatorClient.GetFromJsonAsync<List<AlertDto>>(
+            "/panel/alerts?openOnly=false"
+        );
         Assert.Equal("FalseAlarm", Assert.Single(all!, a => a.Id == alert.Id).Status);
     }
 
@@ -107,13 +115,18 @@ public class PanelEndpointsTests(ApiFactory api)
     {
         Assert.Equal(
             HttpStatusCode.NotFound,
-            (await api.NewOperator().PostAsync("/panel/alerts/999999999/acknowledge", null)).StatusCode
+            (
+                await api.NewOperator().PostAsync("/panel/alerts/999999999/acknowledge", null)
+            ).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.NotFound,
             (
                 await api.NewOfficer()
-                    .PostAsJsonAsync("/panel/alerts/999999999/resolve", new ResolveAlertRequest(false))
+                    .PostAsJsonAsync(
+                        "/panel/alerts/999999999/resolve",
+                        new ResolveAlertRequest(false)
+                    )
             ).StatusCode
         );
     }
@@ -169,7 +182,10 @@ public class PanelEndpointsTests(ApiFactory api)
     public async Task Review_UnknownId_ReturnsNotFound()
     {
         var response = await api.NewOfficer()
-            .PostAsJsonAsync("/panel/classifications/999999999/review", new OfficerReviewRequest(2, null));
+            .PostAsJsonAsync(
+                "/panel/classifications/999999999/review",
+                new OfficerReviewRequest(2, null)
+            );
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -229,7 +245,8 @@ public class PanelEndpointsTests(ApiFactory api)
     {
         // The test host points Keycloak at http://localhost:1, so the role lookup fails
         // and the controller must turn the exception into a 500 problem response.
-        var response = await api.ClientAs($"admin-{Guid.NewGuid():N}", "admin").GetAsync("/admin/users");
+        var response = await api.ClientAs($"admin-{Guid.NewGuid():N}", "admin")
+            .GetAsync("/admin/users");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
     }

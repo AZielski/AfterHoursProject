@@ -55,7 +55,9 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         );
         var keys = new IotKeyProvider(
             new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Iot:MasterKey"] = Secret })
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["Iot:MasterKey"] = Secret }
+                )
                 .Build()
         );
 
@@ -100,14 +102,20 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         new(DateTime.UtcNow, status, true, 23.5, 15, null, null);
 
     private async Task RegisterAsync(IotService service) =>
-        Assert.Null(await service.TryReceive(Seal(Registration(), Station, IotMessageTypes.Register), default));
+        Assert.Null(
+            await service.TryReceive(
+                Seal(Registration(), Station, IotMessageTypes.Register),
+                default
+            )
+        );
 
     // ---------- TryReceive ----------
 
     [Fact]
     public async Task TryReceive_Registration_CreatesStationWithDevices()
     {
-        var error = await Service().TryReceive(Seal(Registration(), Station, IotMessageTypes.Register), default);
+        var error = await Service()
+            .TryReceive(Seal(Registration(), Station, IotMessageTypes.Register), default);
 
         Assert.Null(error);
         await using var check = database.NewContext();
@@ -135,7 +143,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var service = Service();
         await RegisterAsync(service);
 
-        var error = await service.TryReceive(Seal(Health("Degraded"), Radar, IotMessageTypes.Health), default);
+        var error = await service.TryReceive(
+            Seal(Health("Degraded"), Radar, IotMessageTypes.Health),
+            default
+        );
 
         Assert.Null(error);
         await using var check = database.NewContext();
@@ -146,7 +157,8 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_HealthFromUnknownDevice_IsRejected()
     {
-        var error = await Service().TryReceive(Seal(Health(), "bs-99-ghost", IotMessageTypes.Health), default);
+        var error = await Service()
+            .TryReceive(Seal(Health(), "bs-99-ghost", IotMessageTypes.Health), default);
 
         Assert.Contains("Nieznane urządzenie", error);
     }
@@ -170,7 +182,12 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData(5)]
     public async Task TryReceive_TimestampOutsideTwoMinutes_IsRejected(int minutesOff)
     {
-        var envelope = Seal(Health(), Radar, IotMessageTypes.Health, DateTime.UtcNow.AddMinutes(minutesOff));
+        var envelope = Seal(
+            Health(),
+            Radar,
+            IotMessageTypes.Health,
+            DateTime.UtcNow.AddMinutes(minutesOff)
+        );
 
         Assert.Contains("±2 min", await Service().TryReceive(envelope, default));
     }
@@ -191,7 +208,9 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_SealedWithAnotherKey_CannotBeDecrypted()
     {
-        var foreignKey = IotEnvelopeCrypto.MasterKeyFromSecret("someone-elses-secret-0123456789abcdef");
+        var foreignKey = IotEnvelopeCrypto.MasterKeyFromSecret(
+            "someone-elses-secret-0123456789abcdef"
+        );
         var envelope = Seal(Health(), Radar, IotMessageTypes.Health, key: foreignKey);
 
         Assert.Contains("odszyfrować", await Service().TryReceive(envelope, default));
@@ -200,7 +219,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_InvalidBase64_IsRejected()
     {
-        var envelope = Seal(Health(), Radar, IotMessageTypes.Health) with { Nonce = "%%% nie base64 %%%" };
+        var envelope = Seal(Health(), Radar, IotMessageTypes.Health) with
+        {
+            Nonce = "%%% nie base64 %%%",
+        };
 
         Assert.Contains("Base64", await Service().TryReceive(envelope, default));
     }
@@ -219,8 +241,18 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task GetDevices_IncludesStationAndLatestHealthData()
     {
         var station = await db.StationAsync("bs-01", "Śródmieście", DeviceStatus.Online);
-        await db.HealthReportAsync(station.Devices[0], DateTime.UtcNow.AddHours(-1), errorCode: "OLD", temperatureC: 10);
-        await db.HealthReportAsync(station.Devices[0], DateTime.UtcNow, errorCode: "E-FAN", temperatureC: 55);
+        await db.HealthReportAsync(
+            station.Devices[0],
+            DateTime.UtcNow.AddHours(-1),
+            errorCode: "OLD",
+            temperatureC: 10
+        );
+        await db.HealthReportAsync(
+            station.Devices[0],
+            DateTime.UtcNow,
+            errorCode: "E-FAN",
+            temperatureC: 55
+        );
         db.ChangeTracker.Clear(); // like a new request: nothing preloaded
 
         var device = Assert.Single(await Service().GetDevices(default));
@@ -236,9 +268,18 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task GetHealth_MapsStatusAndReadsMessageFromJsonDetails()
     {
         var device = (await db.StationWithDevicesAsync(DeviceStatus.Fault)).Devices[0];
-        await db.HealthReportAsync(device, DateTime.UtcNow.AddMinutes(-1), HealthStatus.Fault, details: """{"message":"Brak zasilania"}""");
+        await db.HealthReportAsync(
+            device,
+            DateTime.UtcNow.AddMinutes(-1),
+            HealthStatus.Fault,
+            details: """{"message":"Brak zasilania"}"""
+        );
         // details is a jsonb column; without a "message" field the raw JSON is returned
-        await db.HealthReportAsync(device, DateTime.UtcNow.AddMinutes(-2), details: """{"code":"X-1"}""");
+        await db.HealthReportAsync(
+            device,
+            DateTime.UtcNow.AddMinutes(-2),
+            details: """{"code":"X-1"}"""
+        );
 
         var health = await Service().GetHealth(device.Id, take: null, default);
 
@@ -270,7 +311,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData(30, 2)]
     [InlineData(0, 1)] // clamped to 1 minute → only the track seen just now
     [InlineData(-10, 1)]
-    public async Task GetTracks_UsesMinutesWindow_ClampedToAtLeastOneMinute(int minutes, int expected)
+    public async Task GetTracks_UsesMinutesWindow_ClampedToAtLeastOneMinute(
+        int minutes,
+        int expected
+    )
     {
         var now = DateTime.UtcNow;
         var fresh = await db.TrackAsync();

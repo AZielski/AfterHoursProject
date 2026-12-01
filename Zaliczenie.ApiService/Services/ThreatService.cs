@@ -123,7 +123,11 @@ public class ThreatService(
         return (ThreatOutcome.Ok, null);
     }
 
-    public async Task<(ThreatOutcome Outcome, ClassificationDto? Result, string? Error)> SetClassification(
+    public async Task<(
+        ThreatOutcome Outcome,
+        ClassificationDto? Result,
+        string? Error
+    )> SetClassification(
         long reportId,
         ClassifyReportRequest request,
         CancellationToken cancellationToken

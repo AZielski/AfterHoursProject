@@ -30,6 +30,8 @@ public static class ReportStatusExtensions
 
     public static ReportStatus Parse(string? value)
     {
-        return Enum.TryParse<ReportStatus>(value, ignoreCase: true, out var status) ? status : ReportStatus.New;
+        return Enum.TryParse<ReportStatus>(value, ignoreCase: true, out var status)
+            ? status
+            : ReportStatus.New;
     }
 }

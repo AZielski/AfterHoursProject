@@ -1,5 +1,4 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -26,5 +25,4 @@
     <ProjectReference Include="..\Zaliczenie.ApiService\Zaliczenie.ApiService.csproj" />
     <ProjectReference Include="..\Zaliczenie.Contracts\Zaliczenie.Contracts.csproj" />
   </ItemGroup>
-
 </Project>

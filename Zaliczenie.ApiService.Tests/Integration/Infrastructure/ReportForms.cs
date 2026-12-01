@@ -39,7 +39,10 @@ public static class ReportForms
 
         return new MultipartFormDataContent
         {
-            { new StringContent(JsonSerializer.Serialize(metadata, JsonSerializerOptions.Web)), "metadata" },
+            {
+                new StringContent(JsonSerializer.Serialize(metadata, JsonSerializerOptions.Web)),
+                "metadata"
+            },
             { png, "file", "niebo.png" },
         };
     }
@@ -49,7 +52,10 @@ public static class ReportForms
         Guid? clientReportId = null
     )
     {
-        var response = await client.PostAsync("/reports", NewReport(clientReportId ?? Guid.NewGuid()));
+        var response = await client.PostAsync(
+            "/reports",
+            NewReport(clientReportId ?? Guid.NewGuid())
+        );
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreateReportResponse>())!;
     }

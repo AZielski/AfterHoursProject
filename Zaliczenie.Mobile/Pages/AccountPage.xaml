@@ -1,35 +1,31 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-             xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
-             x:Class="Zaliczenie.Mobile.Pages.AccountPage"
-             x:DataType="pm:AccountPageModel"
-             Title="Konto">
+<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+  xmlns:pm="clr-namespace:Zaliczenie.Mobile.PageModels"
+  x:Class="Zaliczenie.Mobile.Pages.AccountPage"
+  x:DataType="pm:AccountPageModel"
+  Title="Konto"
+>
+  <ContentPage.Behaviors>
+    <toolkit:EventToCommandBehavior EventName="Appearing" Command="{Binding AppearingCommand}" />
+  </ContentPage.Behaviors>
 
-    <ContentPage.Behaviors>
-        <toolkit:EventToCommandBehavior EventName="Appearing"
-                                        Command="{Binding AppearingCommand}"/>
-    </ContentPage.Behaviors>
+  <ScrollView>
+    <VerticalStackLayout Padding="20" Spacing="16">
+      <Label Text="Zalogowano jako" FontAttributes="Bold" />
+      <Label Text="{Binding DisplayName}" FontSize="20" />
 
-    <ScrollView>
-        <VerticalStackLayout Padding="20"
-                             Spacing="16">
-            <Label Text="Zalogowano jako"
-                   FontAttributes="Bold"/>
-            <Label Text="{Binding DisplayName}"
-                   FontSize="20"/>
+      <Button Text="Sprawdź token w API (GET /me)" Command="{Binding CheckApiCommand}" />
+      <Label Text="{Binding ApiResult}" FontSize="12" LineBreakMode="WordWrap" />
 
-            <Button Text="Sprawdź token w API (GET /me)"
-                    Command="{Binding CheckApiCommand}"/>
-            <Label Text="{Binding ApiResult}"
-                   FontSize="12"
-                   LineBreakMode="WordWrap"/>
-
-            <Button Text="Wyloguj"
-                    Command="{Binding LogoutCommand}"
-                    BackgroundColor="#B91C1C"
-                    Margin="0,24,0,0"/>
-        </VerticalStackLayout>
-    </ScrollView>
+      <Button
+        Text="Wyloguj"
+        Command="{Binding LogoutCommand}"
+        BackgroundColor="#B91C1C"
+        Margin="0,24,0,0"
+      />
+    </VerticalStackLayout>
+  </ScrollView>
 </ContentPage>

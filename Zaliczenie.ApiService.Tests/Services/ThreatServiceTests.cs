@@ -107,10 +107,15 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("acknowledge_alert", audit.Action);
         Assert.Equal(alert.Id.ToString(), audit.EntityId);
 
-        await hub.Clients.All.Received(1)
-            .AlertUpdated(Arg.Is<AlertDto>(a =>
-                a.Id == alert.Id && a.Status == "Acknowledged" && a.AcknowledgedBy == "Piotr Oficer"
-            ));
+        await hub
+            .Clients.All.Received(1)
+            .AlertUpdated(
+                Arg.Is<AlertDto>(a =>
+                    a.Id == alert.Id
+                    && a.Status == "Acknowledged"
+                    && a.AcknowledgedBy == "Piotr Oficer"
+                )
+            );
     }
 
     [Theory]
@@ -187,7 +192,10 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task GetAlerts_DefaultsToOpenOnly()
     {
-        var ai = await db.AiClassificationAsync(await db.ReportAsync(await db.UserAsync()), level: 3);
+        var ai = await db.AiClassificationAsync(
+            await db.ReportAsync(await db.UserAsync()),
+            level: 3
+        );
         var open = await db.AlertAsync(ai);
         await db.AlertAsync(ai, resolved: true);
 
@@ -295,7 +303,8 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(AlertStatus.New, alert.Status);
         Assert.Equal((short)4, alert.ThreatLevel);
         Assert.Equal(report.Id, alert.Classification.ReportId);
-        await hub.Clients.All.Received(1)
+        await hub
+            .Clients.All.Received(1)
             .AlertRaised(Arg.Is<AlertDto>(a => a.Id == alert.Id && a.ReportId == report.Id));
     }
 
@@ -367,7 +376,8 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
 
         await Service().RunAiAssessmentAsync(report.Id, default);
 
-        await classifier.Received(1)
+        await classifier
+            .Received(1)
             .ClassifyAsync(
                 Arg.Is<ThreatInput>(i =>
                     i.Description == "Dron nad szkołą"
@@ -474,7 +484,8 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
 
         await Service().RunTrackAssessmentAsync(track.Id, default);
 
-        await classifier.Received(1)
+        await classifier
+            .Received(1)
             .ClassifyTrackAsync(
                 Arg.Is<TrackThreatInput>(i => i.StationCount == 1),
                 Arg.Any<CancellationToken>()

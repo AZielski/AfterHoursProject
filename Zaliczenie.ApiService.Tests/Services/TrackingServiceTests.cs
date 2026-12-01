@@ -41,8 +41,7 @@ public class TrackingServiceTests(PostgresFixture postgres) : IAsyncLifetime
 
     public async Task DisposeAsync() => await db.DisposeAsync();
 
-    private TrackingService Service() =>
-        new(db, queue, hub, NullLogger<TrackingService>.Instance);
+    private TrackingService Service() => new(db, queue, hub, NullLogger<TrackingService>.Instance);
 
     private async Task<SensorDetection> DetectionAsync(
         DateTime at,
@@ -101,7 +100,10 @@ public class TrackingServiceTests(PostgresFixture postgres) : IAsyncLifetime
         await service.AssociateAsync([await DetectionAsync(at)], default);
 
         // ~111 m north: inside the 300 m gate.
-        await service.AssociateAsync([await DetectionAsync(at.AddSeconds(2), Lat + 0.001)], default);
+        await service.AssociateAsync(
+            [await DetectionAsync(at.AddSeconds(2), Lat + 0.001)],
+            default
+        );
 
         await using var check = database.NewContext();
         var track = await check.TrackedObjects.Include(t => t.TrackPoints).SingleAsync();
