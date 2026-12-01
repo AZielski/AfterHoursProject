@@ -214,7 +214,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         );
         var envelope = Seal(Health(), Radar, IotMessageTypes.Health, key: foreignKey);
 
-        Assert.Equal(IotServiceResultStatus.CannotDecipher, await Service().TryReceive(envelope, default));
+        Assert.Equal(
+            IotServiceResultStatus.CannotDecipher,
+            await Service().TryReceive(envelope, default)
+        );
     }
 
     [Fact]
@@ -225,7 +228,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
             Nonce = "%%% nie base64 %%%",
         };
 
-        Assert.Equal(IotServiceResultStatus.NotCorrectFormat, await Service().TryReceive(envelope, default));
+        Assert.Equal(
+            IotServiceResultStatus.NotCorrectFormat,
+            await Service().TryReceive(envelope, default)
+        );
     }
 
     [Fact]
