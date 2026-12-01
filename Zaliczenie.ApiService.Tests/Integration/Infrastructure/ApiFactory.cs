@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Testcontainers.PostgreSql;
 using Zaliczenie.ApiService.Data;
@@ -37,9 +39,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("services:keycloak:http:0", "http://localhost:1");
         builder.UseSetting("Iot:MasterKey", IotMasterSecret);
         builder.UseSetting("MediaStorage:RootPath", mediaRoot);
+        // The Aspire Redis client requires a connection string at startup; it is never used,
+        // because IDistributedCache is replaced with an in-memory cache below.
+        builder.UseSetting("ConnectionStrings:cache", "localhost:1,abortConnect=false");
 
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IDistributedCache>();
+            services.AddDistributedMemoryCache();
+
             services
                 .AddAuthentication(o =>
                 {

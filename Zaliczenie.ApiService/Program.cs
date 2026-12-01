@@ -32,6 +32,9 @@ builder.AddAzureNpgsqlDbContext<AppDbContext>(
     configureDbContextOptions: o => o.UseSnakeCaseNamingConvention()
 );
 
+// Redis-backed IDistributedCache ("cache" resource from the AppHost) for dashboard trends.
+builder.AddRedisDistributedCache("cache");
+
 builder.AddDroneAuth();
 
 builder.Services.AddProblemDetails();

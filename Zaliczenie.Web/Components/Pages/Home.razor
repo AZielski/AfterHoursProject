@@ -25,7 +25,7 @@
             </div>
         </div>
 
-        @if (stats is null)
+        @if (live is null || trends is null)
         {
             <div class="d-flex justify-content-center align-items-center" style="height: 50vh;">
                 <div class="spinner-border text-secondary" role="status"></div>
@@ -35,13 +35,13 @@
         {
             <div class="d-flex g-3 mb-3 gap-2">
                 <div class="col-6 col-lg">
-                    <div class="card h-100 @(stats.OpenAlerts > 0 ? "border-danger" : "") shadow-sm">
+                    <div class="card h-100 @(live.OpenAlerts > 0 ? "border-danger" : "") shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Otwarte alerty (≥3)</div>
-                            <div class="display-6 fw-semibold">@stats.OpenAlerts</div>
-                            @if (stats.UnacknowledgedAlerts > 0)
+                            <div class="display-6 fw-semibold">@live.OpenAlerts</div>
+                            @if (live.UnacknowledgedAlerts > 0)
                             {
-                                <span class="badge text-bg-danger">@stats.UnacknowledgedAlerts nieprzyjętych</span>
+                                <span class="badge text-bg-danger">@live.UnacknowledgedAlerts nieprzyjętych</span>
                             }
                         </div>
                     </div>
@@ -50,7 +50,7 @@
                     <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Czeka na decyzję</div>
-                            <div class="display-6 fw-semibold">@stats.PendingReports</div>
+                            <div class="display-6 fw-semibold">@live.PendingReports</div>
                         </div>
                     </div>
                 </div>
@@ -58,7 +58,7 @@
                     <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Śledzone obiekty</div>
-                            <div class="display-6 fw-semibold">@stats.ActiveTracks</div>
+                            <div class="display-6 fw-semibold">@live.ActiveTracks</div>
                         </div>
                     </div>
                 </div>
@@ -66,8 +66,8 @@
                     <div class="card h-100 shadow-sm">
                         <div class="card-body">
                             <div class="text-muted small">Urządzenia online</div>
-                            <div class="display-6 fw-semibold">@stats.DevicesOnline<span class="fs-5 text-muted"> /
-                                @stats.DevicesTotal</span></div>
+                            <div class="display-6 fw-semibold">@live.DevicesOnline<span class="fs-5 text-muted"> /
+                                @live.DevicesTotal</span></div>
                             </div>
                         </div>
                     </div>
@@ -76,7 +76,7 @@
                             <div class="card-body">
                                 <div class="text-muted small">Mediana czasu decyzji</div>
                                 <div class="display-6 fw-semibold">
-                                    @(stats.MedianDecisionMinutes is double m ? $"{m:0.#} min" : "—")
+                                    @(trends.MedianDecisionMinutes is double m ? $"{m:0.#} min" : "—")
                                 </div>
                             </div>
                         </div>
@@ -85,7 +85,12 @@
 
                 <div class="card mb-3">
                     <div class="card-body shadow-sm">
-                        <h2 class="h6">Zgłoszenia w czasie</h2>
+                        <div class="d-flex align-items-baseline">
+                            <h2 class="h6">Zgłoszenia w czasie</h2>
+                            <span class="ms-auto text-muted small" title="Statystyki są odświeżane co minutę">
+                                dane z @trends.GeneratedAtUtc.ToLocalTime().ToString("HH:mm:ss")
+                            </span>
+                        </div>
                         <Chart Type="line" Data="overTimeData" Options="lineOptions" Height="280"
                                AriaLabel="Liczba zgłoszeń na godzinę" />
                     </div>
@@ -116,9 +121,9 @@
                                 <h2 class="h6">Zgodność AI z oficerem</h2>
                                 <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center">
                                     <div class="display-4 fw-semibold">
-                                        @(stats.AiTotal == 0 ? "—" : $"{100.0 * stats.AiAgreed / stats.AiTotal:0}%")
+                                        @(trends.AiTotal == 0 ? "—" : $"{100.0 * trends.AiAgreed / trends.AiTotal:0}%")
                                     </div>
-                                    <div class="text-muted small">@stats.AiAgreed z @stats.AiTotal ocen zgodnych</div>
+                                    <div class="text-muted small">@trends.AiAgreed z @trends.AiTotal ocen zgodnych</div>
                                 </div>
                             </div>
                         </div>
@@ -132,7 +137,8 @@
 @code {
     private static readonly (string, int)[] ranges = [("24 h", 24), ("7 dni", 168), ("30 dni", 720)];
     private int hours = 24;
-    private DashboardStatsDto? stats;
+    private DashboardLiveDto? live;
+    private DashboardTrendsDto? trends;
     private object? overTimeData, threatData, statusData;
     private HubConnection? hub;
     private static readonly string[] threatColors = ["#fde0dd", "#fbb4a9", "#f4796b", "#d63a2f", "#8f1d16"];
@@ -159,7 +165,7 @@ false
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadAsync();
+        await Task.WhenAll(LoadLiveAsync(), LoadTrendsAsync());
     }
 
     // Hub dopiero po pierwszym interaktywnym renderze — przy prerenderingu OnInitializedAsync
@@ -179,25 +185,36 @@ false
             return;
         }
 
-        hub.On<object>(ReportsHubContract.ReportCreated, _ => InvokeAsync(LoadAsync));
-        hub.On<object>(ReportsHubContract.AlertRaised, _ => InvokeAsync(LoadAsync));
+        hub.On<object>(ReportsHubContract.ReportCreated, _ => InvokeAsync(OnPanelEventAsync));
+        hub.On<object>(ReportsHubContract.AlertRaised, _ => InvokeAsync(OnPanelEventAsync));
         await hub.StartAsync();
     }
 
-    private async Task SetRangeAsync(int h) { hours = h; await LoadAsync(); }
+    // Counters must reflect the event right away; trends come from the API's Redis cache,
+    // so asking for them is cheap and they refresh at most once a minute.
+    private Task OnPanelEventAsync() => Task.WhenAll(LoadLiveAsync(), LoadTrendsAsync());
 
-    private async Task LoadAsync()
+    private Task SetRangeAsync(int h) { hours = h; return LoadTrendsAsync(); }
+
+    private async Task LoadLiveAsync()
     {
-        stats = await Api.GetDashboardAsync(hours);
-        if (stats is null) return;
+        live = await Api.GetDashboardLiveAsync();
+        StateHasChanged();
+    }
 
-        var fmt = hours <= 24 ? "HH:mm" : "dd.MM HH:mm";
+    private async Task LoadTrendsAsync()
+    {
+        var loaded = await Api.GetDashboardTrendsAsync(hours);
+        if (loaded is null) return;
+        trends = loaded;
+
+        var fmt = trends.Hours <= 24 ? "HH:mm" : "dd.MM HH:mm";
         overTimeData = new
         {
-            labels = stats.ReportsOverTime.Select(b => b.StartUtc.ToLocalTime().ToString(fmt)),
+            labels = trends.ReportsOverTime.Select(b => b.StartUtc.ToLocalTime().ToString(fmt)),
             datasets = new[] { new {
                 label = "Zgłoszenia",
-                data = stats.ReportsOverTime.Select(b => b.Count),
+                data = trends.ReportsOverTime.Select(b => b.Count),
                 borderColor = Primary,
                 backgroundColor = "rgba(13,110,253,0.12)",
                 fill = true, tension = 0.3 } }
@@ -205,12 +222,12 @@ false
         threatData = new
         {
             labels = new[] { "0", "1", "2", "3", "4" },
-            datasets = new[] { new { label = "Klasyfikacje", data = stats.ThreatLevelCounts, backgroundColor = threatColors } }
+            datasets = new[] { new { label = "Klasyfikacje", data = trends.ThreatLevelCounts, backgroundColor = threatColors } }
         };
         statusData = new
         {
-            labels = stats.ReportsByStatus.Select(s => StatusDisplay.Name(s.Key)),
-            datasets = new[] { new { label = "Zgłoszenia", data = stats.ReportsByStatus.Select(s => s.Count), backgroundColor =
+            labels = trends.ReportsByStatus.Select(s => StatusDisplay.Name(s.Key)),
+            datasets = new[] { new { label = "Zgłoszenia", data = trends.ReportsByStatus.Select(s => s.Count), backgroundColor =
 Primary } }
         };
         StateHasChanged();

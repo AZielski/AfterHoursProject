@@ -15,6 +15,7 @@
     <PackageReference Include="Aspire.Hosting.Keycloak" Version="17.0.0-preview.1.26567.5" />
     <PackageReference Include="Aspire.Hosting.Maui" Version="17.0.0-preview.1.26567.5" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.0" />
   </ItemGroup>
 
   <ItemGroup>

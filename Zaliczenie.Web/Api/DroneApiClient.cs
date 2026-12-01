@@ -212,13 +212,22 @@ public class DroneApiClient(HttpClient httpClient)
             ?? [];
     }
 
-    public Task<DashboardStatsDto?> GetDashboardAsync(
+    /// <summary>Operational counters; always current.</summary>
+    public Task<DashboardLiveDto?> GetDashboardLiveAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return httpClient.GetFromJsonAsync<DashboardLiveDto>("/panel/dashboard", cancellationToken);
+    }
+
+    /// <summary>Analytics over the last <paramref name="hours"/> hours; cached by the API, may lag.</summary>
+    public Task<DashboardTrendsDto?> GetDashboardTrendsAsync(
         int hours = 24,
         CancellationToken cancellationToken = default
     )
     {
-        return httpClient.GetFromJsonAsync<DashboardStatsDto>(
-            $"/panel/dashboard?hours={hours}",
+        return httpClient.GetFromJsonAsync<DashboardTrendsDto>(
+            $"/panel/dashboard/trends?hours={hours}",
             cancellationToken
         );
     }

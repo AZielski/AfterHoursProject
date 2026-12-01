@@ -110,6 +110,36 @@ public class PanelEndpointsTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Forbidden, byOperator.StatusCode);
     }
 
+    // ---------- Dashboard ----------
+
+    [Fact]
+    public async Task Dashboard_LiveIsCurrent_TrendsAreServedFromCache()
+    {
+        var operatorClient = api.NewOperator();
+        var trendsBefore = await operatorClient.GetFromJsonAsync<DashboardTrendsDto>(
+            "/panel/dashboard/trends?hours=24"
+        );
+        var liveBefore = await operatorClient.GetFromJsonAsync<DashboardLiveDto>(
+            "/panel/dashboard"
+        );
+
+        await api.NewResident().CreateReportAsync();
+
+        var liveAfter = await operatorClient.GetFromJsonAsync<DashboardLiveDto>("/panel/dashboard");
+        var trendsAfter = await operatorClient.GetFromJsonAsync<DashboardTrendsDto>(
+            "/panel/dashboard/trends?hours=24"
+        );
+
+        // The new report is counted at once...
+        Assert.Equal(liveBefore!.PendingReports + 1, liveAfter!.PendingReports);
+        // ...while trends are the same cached snapshot (they may lag by up to the cache TTL).
+        Assert.Equal(trendsBefore!.GeneratedAtUtc, trendsAfter!.GeneratedAtUtc);
+        Assert.Equal(
+            trendsBefore.ReportsOverTime.Sum(b => b.Count),
+            trendsAfter.ReportsOverTime.Sum(b => b.Count)
+        );
+    }
+
     [Fact]
     public async Task EmptyLists_Return200NotFound404()
     {

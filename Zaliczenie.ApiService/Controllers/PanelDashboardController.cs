@@ -18,28 +18,52 @@ public sealed class PanelDashboardController(
     ILogger<PanelDashboardController> logger
 ) : ControllerBase
 {
+    private const string UnhandledException = "Unhandled exception occurred.";
+    private const string LogErrorMessage =
+        "Nie udało się policzyć {Part} dashboardu {ExceptionMessage}";
+
+    // Operational counters: always current, never cached.
     [HttpGet]
-    [ProducesResponseType(typeof(DashboardStatsDto), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(typeof(DashboardLiveDto), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
     [ProducesResponseType((int)HttpStatusCode.Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
-    public async Task<ActionResult<DashboardStatsDto>> GetAll(
+    public async Task<ActionResult<DashboardLiveDto>> GetLive(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await service.GetLive(cancellationToken));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, LogErrorMessage, "liczników", ex.Message);
+        }
+
+        return Problem(UnhandledException);
+    }
+
+    // Analytics over a time window: cached in Redis, may lag up to DashboardService.TrendsCacheDuration.
+    // Caching sits in the service (not output caching) so authorization and the active-user
+    // check still run on every request.
+    [HttpGet("trends")]
+    [ProducesResponseType(typeof(DashboardTrendsDto), (int)HttpStatusCode.OK)]
+    [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
+    public async Task<ActionResult<DashboardTrendsDto>> GetTrends(
         CancellationToken cancellationToken,
         [FromQuery] int hours = 24
     )
     {
         try
         {
-            return Ok(await service.GetStats(hours, cancellationToken));
+            return Ok(await service.GetTrends(hours, cancellationToken));
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Nie udało się policzyć statystyk dashboardu {ExceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, LogErrorMessage, "trendów", ex.Message);
         }
-        return Problem("Unhandled exception occurred.");
+
+        return Problem(UnhandledException);
     }
 }

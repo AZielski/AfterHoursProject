@@ -32,11 +32,17 @@ var keycloak = builder
 
 var iotMasterKey = builder.AddParameter("iot-master-key", secret: true);
 
+// Cache for dashboard analytics that may lag behind the database. No data volume:
+// everything in it can be recomputed, so it may start empty.
+var cache = builder.AddRedis("cache");
+
 var apiService = builder
     .AddDotnetProject("apiservice", "../Zaliczenie.ApiService/Zaliczenie.ApiService.csproj")
     .WithReference(keycloak)
     .WithReference(db)
     .WaitFor(db)
+    .WithReference(cache)
+    .WaitFor(cache)
     .WithHttpHealthCheck("/health")
     .WithUrlForEndpoint(
         "https",

@@ -16,6 +16,9 @@ public class PanelAuthorizationTests(ApiFactory api)
     [InlineData("/panel/classifications", "officer", HttpStatusCode.OK)]
     [InlineData("/admin/users", "officer", HttpStatusCode.Forbidden)]
     [InlineData("/panel/dashboard", "operator", HttpStatusCode.OK)]
+    [InlineData("/panel/dashboard", "resident", HttpStatusCode.Forbidden)]
+    [InlineData("/panel/dashboard/trends?hours=24", "operator", HttpStatusCode.OK)]
+    [InlineData("/panel/dashboard/trends?hours=24", "resident", HttpStatusCode.Forbidden)]
     public async Task Endpoint_ByRole_ReturnsExpectedStatus(
         string url,
         string role,
