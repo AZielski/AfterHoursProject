@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
@@ -17,17 +18,17 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Services;
 
 public class ThreatService(
-    AppDbContext db,
-    IClassificationRepository classificationRepository,
-    CurrentUserService currentUserService,
-    IAuditLogRepository auditLogRepository,
-    IAlertRepository alertRepository,
-    IReportRepository reportRepository,
-    ITrackedObjectsRepository trackedObjectsRepository,
-    IThreatClassifier classifier,
-    ITrackingService tracking,
-    IHubContext<ReportsHub, IReportsHubClient> hub,
-    ILogger<ThreatService> logger
+    [FromServices] AppDbContext db,
+    [FromServices] IClassificationRepository classificationRepository,
+    [FromServices] CurrentUserService currentUserService,
+    [FromServices] IAuditLogRepository auditLogRepository,
+    [FromServices] IAlertRepository alertRepository,
+    [FromServices] IReportRepository reportRepository,
+    [FromServices] ITrackedObjectsRepository trackedObjectsRepository,
+    [FromServices] IThreatClassifier classifier,
+    [FromServices] ITrackingService tracking,
+    [FromServices] IHubContext<ReportsHub, IReportsHubClient> hub,
+    [FromServices] ILogger<ThreatService> logger
 ) : IThreatService
 {
     public async Task<(ThreatOutcome Outcome, string? Error)> AcknowledgeAlert(

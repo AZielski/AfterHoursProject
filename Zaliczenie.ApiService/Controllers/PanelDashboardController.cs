@@ -12,7 +12,7 @@ namespace Zaliczenie.ApiService.Controllers;
 [RequireActiveUser]
 public sealed class PanelDasboardController(
     IDashboardService service,
-    ILogger<PanelReportsController> logger
+    ILogger<PanelDasboardController> logger
 ) : ControllerBase
 {
     [HttpGet]
@@ -34,7 +34,11 @@ public sealed class PanelDasboardController(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
+            logger.LogError(
+                ex,
+                "Nie udało się policzyć statystyk dashboardu {ExceptionMessage}",
+                ex.Message
+            );
         }
 
         return Problem();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
@@ -16,15 +17,15 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Services;
 
 public class ReportService(
-    IReportRepository reportRepository,
-    IMediaStorage storage,
-    IMediaRepository mediaRepository,
-    IAuditLogRepository auditLogRepository,
-    IClassificationRepository classificationRepository,
-    IClassificationQueue classificationQueue,
-    IHubContext<ReportsHub, IReportsHubClient> hubContext,
-    IReportStatusHistoryRepository reportStatusHistoryRepository,
-    ILogger<ReportService> logger
+    [FromServices] IReportRepository reportRepository,
+    [FromServices] IMediaStorage storage,
+    [FromServices] IMediaRepository mediaRepository,
+    [FromServices] IAuditLogRepository auditLogRepository,
+    [FromServices] IClassificationRepository classificationRepository,
+    [FromServices] IClassificationQueue classificationQueue,
+    [FromServices] IHubContext<ReportsHub, IReportsHubClient> hubContext,
+    [FromServices] IReportStatusHistoryRepository reportStatusHistoryRepository,
+    [FromServices] ILogger<ReportService> logger
 ) : IReportService
 {
     private static readonly Dictionary<string, (MediaKind Kind, string Extension)> AllowedTypes =

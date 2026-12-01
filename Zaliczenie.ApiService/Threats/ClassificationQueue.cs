@@ -10,14 +10,18 @@ public sealed class ClassificationQueue : IClassificationQueue
         new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.Wait }
     );
 
-    public ValueTask EnqueueAsync(long reportId, CancellationToken cancellationToken = default) =>
-        channel.Writer.WriteAsync(new ClassificationJob(reportId, null), cancellationToken);
+    public ValueTask EnqueueAsync(long reportId, CancellationToken cancellationToken = default)
+    {
+        return channel.Writer.WriteAsync(new ClassificationJob(reportId, null), cancellationToken);
+    }
 
-    public ValueTask EnqueueTrackAsync(
-        long trackId,
-        CancellationToken cancellationToken = default
-    ) => channel.Writer.WriteAsync(new ClassificationJob(null, trackId), cancellationToken);
+    public ValueTask EnqueueTrackAsync(long trackId, CancellationToken cancellationToken = default)
+    {
+        return channel.Writer.WriteAsync(new ClassificationJob(null, trackId), cancellationToken);
+    }
 
-    public IAsyncEnumerable<ClassificationJob> ReadAllAsync(CancellationToken cancellationToken) =>
-        channel.Reader.ReadAllAsync(cancellationToken);
+    public IAsyncEnumerable<ClassificationJob> ReadAllAsync(CancellationToken cancellationToken)
+    {
+        return channel.Reader.ReadAllAsync(cancellationToken);
+    }
 }

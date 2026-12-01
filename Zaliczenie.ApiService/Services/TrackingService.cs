@@ -25,7 +25,7 @@ public class TrackingService(
 
     public async Task AssociateAsync(
         IReadOnlyList<SensorDetection> radarDetections,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         foreach (var detection in radarDetections)
@@ -48,7 +48,7 @@ public class TrackingService(
                         .Select(p => new { p.Latitude, p.Longitude })
                         .FirstOrDefault(),
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             var best = candidates
                 .Where(c => c.Last is not null)
@@ -79,7 +79,10 @@ public class TrackingService(
             }
             else
             {
-                track = await db.TrackedObjects.SingleAsync(t => t.Id == best.Id, ct);
+                track = await db.TrackedObjects.SingleAsync(
+                    t => t.Id == best.Id,
+                    cancellationToken
+                );
 
                 if (best.Distance > 1)
                 {
@@ -103,7 +106,7 @@ public class TrackingService(
                 }
             );
 
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
 
             if (best is null)
             {
@@ -117,28 +120,28 @@ public class TrackingService(
 
             var pointCount = await db.TrackPoints.CountAsync(
                 p => p.TrackedObjectId == track.Id,
-                ct
+                cancellationToken
             );
             if (
                 pointCount == FirstAssessmentPoints
                 || (pointCount > FirstAssessmentPoints && pointCount % ReassessEveryPoints == 0)
             )
             {
-                await classificationQueue.EnqueueTrackAsync(track.Id, ct);
+                await classificationQueue.EnqueueTrackAsync(track.Id, cancellationToken);
             }
 
             await NotifyTrackAsync(track.Id);
         }
     }
 
-    public async Task MarkLostTracksAsync(TimeSpan silence, CancellationToken ct)
+    public async Task MarkLostTracksAsync(TimeSpan silence, CancellationToken cancellationToken)
     {
         var threshold = DateTime.UtcNow - silence;
         var lost = await db
             .TrackedObjects.Where(t =>
                 t.Status == TrackedObjectStatus.Active && t.LastSeenAt < threshold
             )
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         if (lost.Count == 0)
         {
@@ -150,12 +153,12 @@ public class TrackingService(
             track.Status = TrackedObjectStatus.Lost;
         }
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        foreach (var track in lost)
+        foreach (var id in lost.Select(t => t.Id))
         {
-            logger.LogInformation("Śledzenie: utracono obiekt {TrackId}", track.Id);
-            await NotifyTrackAsync(track.Id);
+            logger.LogInformation("Śledzenie: utracono obiekt {TrackId}", id);
+            await NotifyTrackAsync(id);
         }
     }
 

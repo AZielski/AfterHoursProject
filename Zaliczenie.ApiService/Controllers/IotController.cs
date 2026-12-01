@@ -10,6 +10,9 @@ namespace Zaliczenie.ApiService.Controllers;
 public sealed class IotController(IIotService service, ILogger<IotController> logger)
     : ControllerBase
 {
+    private const string ExceptionMessage =
+        "Could not process request {RequestName} exception: {ExceptionMessage}";
+
     [AllowAnonymous]
     [HttpPost("/iot/messages")]
     public async Task<IActionResult> Receive(
@@ -31,11 +34,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(Receive),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(Receive), ex.Message);
 
             return Problem();
         }
@@ -62,11 +61,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(ShowHealth),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(ShowHealth), ex.Message);
 
             return Problem();
         }
@@ -89,11 +84,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(GetStations),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(GetStations), ex.Message);
 
             return Problem();
         }
@@ -119,11 +110,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(GetTracks),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(GetTracks), ex.Message);
 
             return Problem();
         }
@@ -149,11 +136,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(GetTracksClassifications),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(GetTracksClassifications), ex.Message);
 
             return Problem();
         }
@@ -176,11 +159,7 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Could not process request {requestName} exception: {exceptionMessage}",
-                nameof(GetDevices),
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, nameof(GetDevices), ex.Message);
 
             return Problem();
         }

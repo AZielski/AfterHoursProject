@@ -13,9 +13,11 @@ public class ReportsController(
     CurrentUserService currentUser,
     IReportService service,
     ILogger<ReportsController> logger
-) : Controller
+) : ControllerBase
 {
     private const long MaxUploadBytes = 40L * 1024 * 1024;
+    private const string ExceptionMessage =
+        "Something went wrong during request processing with message {ExceptionMessage}";
 
     [HttpPost]
     [Authorize(Policy = AuthPolicies.Resident)]
@@ -48,10 +50,7 @@ public class ReportsController(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
 
         return Problem();
@@ -76,10 +75,7 @@ public class ReportsController(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
 
         return Problem();
@@ -105,10 +101,7 @@ public class ReportsController(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
 
         return Problem();
@@ -135,10 +128,7 @@ public class ReportsController(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
 
         return Problem();

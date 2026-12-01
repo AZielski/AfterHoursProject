@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
@@ -13,14 +14,14 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Services;
 
 public class ClassificationService(
-    IClassificationRepository classificationRepository,
-    IAuditLogRepository auditLogRepository,
-    IAlertRepository alertRepository,
-    ILogger<ClassificationService> logger,
-    IReportRepository reportRepository,
-    ITrackedObjectsRepository trackedObjectsRepository,
-    IHubContext<ReportsHub, IReportsHubClient> hub,
-    ITrackingService trackingService
+    [FromServices] IClassificationRepository classificationRepository,
+    [FromServices] IAuditLogRepository auditLogRepository,
+    [FromServices] IAlertRepository alertRepository,
+    [FromServices] ILogger<ClassificationService> logger,
+    [FromServices] IReportRepository reportRepository,
+    [FromServices] ITrackedObjectsRepository trackedObjectsRepository,
+    [FromServices] IHubContext<ReportsHub, IReportsHubClient> hub,
+    [FromServices] ITrackingService trackingService
 ) : IClassificationService
 {
     private const int QueueSize = 200;

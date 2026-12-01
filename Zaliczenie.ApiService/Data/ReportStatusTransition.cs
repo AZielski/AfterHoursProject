@@ -29,5 +29,8 @@ public static class ReportStatusTransitions
         return AllowedFrom(from).Contains(to);
     }
 
-    public static bool RequiresComment(ReportStatus to) => to != ReportStatus.UnderReview;
+    public static bool RequiresComment(ReportStatus to)
+    {
+        return to != ReportStatus.UnderReview;
+    }
 }

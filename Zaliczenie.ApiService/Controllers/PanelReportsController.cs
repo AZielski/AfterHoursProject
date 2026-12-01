@@ -39,7 +39,8 @@ public sealed class PanelReportsController(
         catch (Exception ex)
         {
             logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
+                ex,
+                "Something went wrong during request processing with message {ExceptionMessage}",
                 ex.Message
             );
         }
@@ -68,7 +69,8 @@ public sealed class PanelReportsController(
         catch (Exception ex)
         {
             logger.LogError(
-                "Something went wrong during request processing with message {exceptionMessage}",
+                ex,
+                "Something went wrong during request processing with message {ExceptionMessage}",
                 ex.Message
             );
         }

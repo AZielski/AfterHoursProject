@@ -1,5 +1,6 @@
 using Zaliczenie.ApiService.Services.Interfaces;
-using Zaliczenie.ApiService.Threats;
+
+namespace Zaliczenie.ApiService.Threats;
 
 public sealed class ClassificationWorker(
     ClassificationQueue queue,

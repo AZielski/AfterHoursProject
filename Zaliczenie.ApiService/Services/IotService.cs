@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Iot;
 using Zaliczenie.ApiService.Repositories.Interfaces;
@@ -8,15 +9,15 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Services;
 
 public class IotService(
-    ILogger<IotService> logger,
-    IDeviceHealthReportsRepository deviceHealthReportsRepository,
-    IotKeyProvider keys,
-    ReplayGuard replayGuard,
-    IotIngestionService ingestion,
-    IBaseStationsRepository baseStationsRepository,
-    ITrackedObjectsRepository trackedObjectsRepository,
-    IClassificationRepository classificationRepository,
-    IIotDevicesRepository iotDevicesRepository
+    [FromServices] ILogger<IotService> logger,
+    [FromServices] IDeviceHealthReportsRepository deviceHealthReportsRepository,
+    [FromServices] IotKeyProvider keys,
+    [FromServices] ReplayGuard replayGuard,
+    [FromServices] IotIngestionService ingestion,
+    [FromServices] IBaseStationsRepository baseStationsRepository,
+    [FromServices] ITrackedObjectsRepository trackedObjectsRepository,
+    [FromServices] IClassificationRepository classificationRepository,
+    [FromServices] IIotDevicesRepository iotDevicesRepository
 ) : IIotService
 {
     private static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(2);
@@ -43,7 +44,8 @@ public class IotService(
         }
         catch (CryptographicException ex)
         {
-            logger.LogWarning(
+            logger.LogError(
+                ex,
                 "IoT: ODRZUCONO wiadomość od {Sender} ({Type}) — nie można odszyfrować: {Error}",
                 data.SenderId,
                 data.MessageType,
@@ -52,9 +54,10 @@ public class IotService(
 
             return "Nie można odszyfrować wiadomości — nieprawidłowy klucz albo dane zmienione w transmisji.";
         }
-        catch (FormatException)
+        catch (FormatException ex)
         {
-            logger.LogInformation(
+            logger.LogError(
+                ex,
                 "IoT: ODRZUCONO wiadomość od {Sender} ({Type}) - nieprawidłowy format.",
                 data.SenderId,
                 data.MessageType

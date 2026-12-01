@@ -28,20 +28,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<NeutralizationPlan> NeutralizationPlans => Set<NeutralizationPlan>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder cb)
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        cb.Properties<Enum>().HaveConversion<string>().HaveMaxLength(30);
+        configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(30);
     }
 
-    protected override void OnModelCreating(ModelBuilder mb)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        mb.Entity<User>(e =>
+        modelBuilder.Entity<User>(e =>
         {
             e.HasIndex(x => new { x.IdentityProvider, x.ExternalSubject }).IsUnique();
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
 
-        mb.Entity<Incident>(e =>
+        modelBuilder.Entity<Incident>(e =>
         {
             e.HasIndex(x => x.CaseNumber).IsUnique();
             e.Property(x => x.OpenedAt).HasDefaultValueSql("now()");
@@ -55,7 +55,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             });
         });
 
-        mb.Entity<Report>(e =>
+        modelBuilder.Entity<Report>(e =>
         {
             e.HasOne(x => x.Reporter).WithMany(u => u.Reports).HasForeignKey(x => x.ReporterId);
             e.Property(x => x.ReceivedAt).HasDefaultValueSql("now()");
@@ -76,13 +76,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             });
         });
 
-        mb.Entity<ReportStatusHistory>(e =>
+        modelBuilder.Entity<ReportStatusHistory>(e =>
         {
             e.ToTable("report_status_history");
             e.Property(x => x.ChangedAt).HasDefaultValueSql("now()");
         });
 
-        mb.Entity<MediaFile>(e =>
+        modelBuilder.Entity<MediaFile>(e =>
         {
             e.Property(x => x.Sha256).IsFixedLength();
             e.Property(x => x.UploadedAt).HasDefaultValueSql("now()");
@@ -94,18 +94,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             );
         });
 
-        mb.Entity<BaseStation>(e => e.HasIndex(x => x.Code).IsUnique());
+        modelBuilder.Entity<BaseStation>(e => e.HasIndex(x => x.Code).IsUnique());
 
-        mb.Entity<IotDevice>(e => e.HasIndex(x => x.SerialNumber).IsUnique());
+        modelBuilder.Entity<IotDevice>(e => e.HasIndex(x => x.SerialNumber).IsUnique());
 
-        mb.Entity<DeviceHealthReport>(e =>
+        modelBuilder.Entity<DeviceHealthReport>(e =>
         {
             e.Property(x => x.TestedAt).HasDefaultValueSql("now()");
             e.Property(x => x.Details).HasColumnType("jsonb");
             e.HasIndex(x => new { x.DeviceId, x.TestedAt }).IsDescending(false, true);
         });
 
-        mb.Entity<SensorDataSegment>(e =>
+        modelBuilder.Entity<SensorDataSegment>(e =>
         {
             e.Property(x => x.Sha256).IsFixedLength();
             e.Property(x => x.Metadata).HasColumnType("jsonb");
@@ -113,7 +113,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable(t => t.HasCheckConstraint("ck_segments_time", "ended_at >= started_at"));
         });
 
-        mb.Entity<SensorDetection>(e =>
+        modelBuilder.Entity<SensorDetection>(e =>
         {
             e.Property(x => x.Raw).HasColumnType("jsonb");
             e.HasIndex(x => x.DetectedAt).IsDescending();
@@ -122,7 +122,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             );
         });
 
-        mb.Entity<TrackedObject>(e =>
+        modelBuilder.Entity<TrackedObject>(e =>
             e.ToTable(t =>
                 t.HasCheckConstraint(
                     "ck_tracked_threat_level",
@@ -131,7 +131,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             )
         );
 
-        mb.Entity<TrackPoint>(e =>
+        modelBuilder.Entity<TrackPoint>(e =>
         {
             e.HasIndex(x => new { x.TrackedObjectId, x.ObservedAt });
             e.ToTable(t =>
@@ -142,7 +142,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             );
         });
 
-        mb.Entity<Classification>(e =>
+        modelBuilder.Entity<Classification>(e =>
         {
             e.HasOne(x => x.BasedOnAi).WithMany().HasForeignKey(x => x.BasedOnAiId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
@@ -164,7 +164,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             });
         });
 
-        mb.Entity<Alert>(e =>
+        modelBuilder.Entity<Alert>(e =>
         {
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.HasIndex(x => new { x.Status, x.CreatedAt })
@@ -175,17 +175,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             );
         });
 
-        mb.Entity<Decision>(e => e.Property(x => x.DecidedAt).HasDefaultValueSql("now()"));
+        modelBuilder.Entity<Decision>(e =>
+            e.Property(x => x.DecidedAt).HasDefaultValueSql("now()")
+        );
 
-        mb.Entity<FieldVerification>(e => e.Property(x => x.OrderedAt).HasDefaultValueSql("now()"));
+        modelBuilder.Entity<FieldVerification>(e =>
+            e.Property(x => x.OrderedAt).HasDefaultValueSql("now()")
+        );
 
-        mb.Entity<NeutralizationPlan>(e =>
+        modelBuilder.Entity<NeutralizationPlan>(e =>
         {
             e.Property(x => x.Parameters).HasColumnType("jsonb");
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
 
-        mb.Entity<AuditLog>(e =>
+        modelBuilder.Entity<AuditLog>(e =>
         {
             e.ToTable("audit_log");
             e.Property(x => x.OccurredAt).HasDefaultValueSql("now()");
@@ -193,22 +197,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.EntityType, x.EntityId });
         });
 
-        foreach (var fk in mb.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        foreach (var fk in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
         {
             fk.DeleteBehavior = DeleteBehavior.Restrict;
         }
 
-        mb.Entity<ReportStatusHistory>()
+        modelBuilder
+            .Entity<ReportStatusHistory>()
             .HasOne(x => x.Report)
             .WithMany(r => r.StatusHistory)
             .HasForeignKey(x => x.ReportId)
             .OnDelete(DeleteBehavior.Cascade);
-        mb.Entity<MediaFile>()
+        modelBuilder
+            .Entity<MediaFile>()
             .HasOne(x => x.Report)
             .WithMany(r => r.MediaFiles)
             .HasForeignKey(x => x.ReportId)
             .OnDelete(DeleteBehavior.Cascade);
-        mb.Entity<TrackPoint>()
+        modelBuilder
+            .Entity<TrackPoint>()
             .HasOne(x => x.TrackedObject)
             .WithMany(o => o.TrackPoints)
             .HasForeignKey(x => x.TrackedObjectId)

@@ -13,7 +13,6 @@ namespace Zaliczenie.ApiService.Controllers;
 [RequireActiveUser]
 public sealed class ThreatsController(IThreatService service) : ControllerBase
 {
-    // Relative routes: a leading "/" would drop the "panel" prefix.
     [HttpGet("reports/{id:long}/classifications")]
     public async Task<ActionResult<List<ClassificationDto>>> GetClassifications(
         long id,

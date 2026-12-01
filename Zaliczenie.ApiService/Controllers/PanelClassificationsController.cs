@@ -17,7 +17,6 @@ public sealed class PanelClassificationsController(
     ILogger<PanelClassificationsController> logger
 ) : ControllerBase
 {
-    // KOLEJKA
     [HttpGet]
     public async Task<ActionResult<List<ClassificationQueueItemDto>>> GetQueue(
         [FromQuery] string state = "pending",
@@ -33,7 +32,7 @@ public sealed class PanelClassificationsController(
         {
             logger.LogError(
                 ex,
-                "Something went wrong during request processing with message {exceptionMessage}",
+                "Something went wrong during request processing with message {ExceptionMessage}",
                 ex.Message
             );
         }
@@ -41,7 +40,6 @@ public sealed class PanelClassificationsController(
         return Problem();
     }
 
-    // DECYZJA OFICERA
     [HttpPost("{id:long}/review")]
     public async Task<IActionResult> Review(
         long id,
@@ -78,7 +76,7 @@ public sealed class PanelClassificationsController(
         {
             logger.LogError(
                 ex,
-                "Something went wrong during request processing with message {exceptionMessage}",
+                "Something went wrong during request processing with message {ExceptionMessage}",
                 ex.Message
             );
         }

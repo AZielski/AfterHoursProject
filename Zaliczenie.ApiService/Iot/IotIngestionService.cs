@@ -282,7 +282,7 @@ public class IotIngestionService(
         }
     }
 
-    public IQueryable<IotDeviceDto> DevicesQuery(IQueryable<IotDevice> devices) =>
+    public static IQueryable<IotDeviceDto> DevicesQuery(IQueryable<IotDevice> devices) =>
         devices.Select(d => new IotDeviceDto(
             d.Id,
             d.BaseStation.Code,
