@@ -363,3 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 /Zaliczenie.ApiService/App_Data
 .sonarqube
+# Test results and coverage reports (sonar.ps1)
+TestResults/
