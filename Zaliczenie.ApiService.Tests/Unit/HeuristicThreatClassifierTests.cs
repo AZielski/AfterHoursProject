@@ -31,17 +31,7 @@ public class HeuristicThreatClassifierTests
         int thermal = 0,
         int bird = 0
     ) =>
-        new(
-            firstSeen ?? Day,
-            speed,
-            altitude,
-            distance,
-            stations,
-            acoustic,
-            visual,
-            thermal,
-            bird
-        );
+        new(firstSeen ?? Day, speed, altitude, distance, stations, acoustic, visual, thermal, bird);
 
     // ---------- Reports ----------
 
@@ -73,10 +63,7 @@ public class HeuristicThreatClassifierTests
     [Fact]
     public async Task Report_BenignWordButAlsoDrone_IsTreatedAsDrone()
     {
-        var result = await classifier.ClassifyAsync(
-            Report("Dron leciał obok ptaka"),
-            default
-        );
+        var result = await classifier.ClassifyAsync(Report("Dron leciał obok ptaka"), default);
 
         Assert.Equal("multirotor", result.ObjectType);
         Assert.Equal(1, result.Level);
@@ -125,7 +112,10 @@ public class HeuristicThreatClassifierTests
         Assert.Equal(3, result.Level);
         // 0.5 + 0.1 (drone) + 0.15 (witnesses) + 0.2 (sensors) + 0.05 (video), max 0.95
         Assert.Equal(0.95, result.Confidence, 3);
-        Assert.Contains(result.Reasons, r => r.Contains("Niezależne zgłoszenia") && r.Contains("2"));
+        Assert.Contains(
+            result.Reasons,
+            r => r.Contains("Niezależne zgłoszenia") && r.Contains('2')
+        );
         Assert.Contains(result.Reasons, r => r.Contains("radar"));
     }
 
