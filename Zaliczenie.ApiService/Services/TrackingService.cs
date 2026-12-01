@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
-using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
+using Zaliczenie.ApiService.Repositories.Interfaces;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
@@ -12,9 +11,10 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Services;
 
 public class TrackingService(
-    AppDbContext db,
     IClassificationQueue classificationQueue,
     IHubContext<ReportsHub, IReportsHubClient> hub,
+    ITrackedObjectsRepository trackedObjectsRepository,
+    ITrackPointRepository trackPointRepository,
     ILogger<TrackingService> logger
 ) : ITrackingService
 {
@@ -36,10 +36,9 @@ public class TrackingService(
             }
 
             var since = detection.DetectedAt - AssociationWindow;
-            var candidates = await db
-                .TrackedObjects.Where(t =>
-                    t.Status == TrackedObjectStatus.Active && t.LastSeenAt >= since
-                )
+            var candidates = (
+                await trackedObjectsRepository.GetActiveSeenSince(since, cancellationToken)
+            )
                 .Select(t => new
                 {
                     t.Id,
@@ -48,7 +47,7 @@ public class TrackingService(
                         .Select(p => new { p.Latitude, p.Longitude })
                         .FirstOrDefault(),
                 })
-                .ToListAsync(cancellationToken);
+                .ToList();
 
             var best = candidates
                 .Where(c => c.Last is not null)
@@ -75,14 +74,11 @@ public class TrackingService(
                     ObjectType = "unknown",
                 };
 
-                db.TrackedObjects.Add(track);
+                await trackedObjectsRepository.Add(track, cancellationToken);
             }
             else
             {
-                track = await db.TrackedObjects.SingleAsync(
-                    t => t.Id == best.Id,
-                    cancellationToken
-                );
+                track = await trackedObjectsRepository.GetById(best.Id, cancellationToken);
 
                 if (best.Distance > 1)
                 {
@@ -92,21 +88,20 @@ public class TrackingService(
             }
 
             track.LastSeenAt = detection.DetectedAt;
-            db.TrackPoints.Add(
-                new TrackPoint
-                {
-                    TrackedObject = track,
-                    ObservedAt = detection.DetectedAt,
-                    Latitude = lat,
-                    Longitude = lon,
-                    AltitudeM = detection.AltitudeM,
-                    SpeedMps = detection.SpeedMps,
-                    HeadingDeg = heading,
-                    DetectionId = detection.Id,
-                }
-            );
 
-            await db.SaveChangesAsync(cancellationToken);
+            var trackPoint = new TrackPoint
+            {
+                TrackedObject = track,
+                ObservedAt = detection.DetectedAt,
+                Latitude = lat,
+                Longitude = lon,
+                AltitudeM = detection.AltitudeM,
+                SpeedMps = detection.SpeedMps,
+                HeadingDeg = heading,
+                DetectionId = detection.Id,
+            };
+
+            await trackPointRepository.Add(trackPoint, cancellationToken);
 
             if (best is null)
             {
@@ -118,10 +113,11 @@ public class TrackingService(
                 );
             }
 
-            var pointCount = await db.TrackPoints.CountAsync(
-                p => p.TrackedObjectId == track.Id,
+            var pointCount = await trackPointRepository.CountTrackPointsForId(
+                track.Id,
                 cancellationToken
             );
+
             if (
                 pointCount == FirstAssessmentPoints
                 || (pointCount > FirstAssessmentPoints && pointCount % ReassessEveryPoints == 0)
@@ -130,18 +126,16 @@ public class TrackingService(
                 await classificationQueue.EnqueueTrackAsync(track.Id, cancellationToken);
             }
 
-            await NotifyTrackAsync(track.Id);
+            await NotifyTrackAsync(track.Id, cancellationToken);
         }
     }
 
     public async Task MarkLostTracksAsync(TimeSpan silence, CancellationToken cancellationToken)
     {
         var threshold = DateTime.UtcNow - silence;
-        var lost = await db
-            .TrackedObjects.Where(t =>
-                t.Status == TrackedObjectStatus.Active && t.LastSeenAt < threshold
-            )
-            .ToListAsync(cancellationToken);
+        var lost = (
+            await trackedObjectsRepository.GetActiveWithinTreshold(threshold, cancellationToken)
+        ).ToList();
 
         if (lost.Count == 0)
         {
@@ -153,34 +147,30 @@ public class TrackingService(
             track.Status = TrackedObjectStatus.Lost;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        // The tracks are already tracked by the context; persist the status change.
+        await trackedObjectsRepository.SaveChangesAsync(cancellationToken);
 
         foreach (var id in lost.Select(t => t.Id))
         {
-            logger.LogInformation("Śledzenie: utracono obiekt {TrackId}", id);
-            await NotifyTrackAsync(id);
+            logger.LogInformation("Tracking: object lost {TrackId}", id);
+            await NotifyTrackAsync(id, cancellationToken);
         }
     }
 
-    public async Task NotifyTrackAsync(long trackId)
+    public async Task NotifyTrackAsync(long trackId, CancellationToken cancellationToken)
     {
         try
         {
-            var dto = (
-                await TrackQueries.LoadAsync(
-                    db.TrackedObjects.Where(t => t.Id == trackId),
-                    CancellationToken.None
-                )
-            ).SingleOrDefault();
+            var tracked = await trackedObjectsRepository.GetById(trackId, cancellationToken);
 
-            if (dto is not null)
+            if (tracked is not null)
             {
-                await hub.Clients.All.TrackUpdated(dto);
+                await hub.Clients.All.TrackUpdated(tracked.ToTrackDto());
             }
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Nie udało się powiadomić o trasie {Id}", trackId);
+            logger.LogWarning(ex, "Could not report path {Id}", trackId);
         }
     }
 }

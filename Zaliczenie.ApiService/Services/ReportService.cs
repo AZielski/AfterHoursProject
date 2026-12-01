@@ -105,71 +105,7 @@ public class ReportService(
     )
     {
         IEnumerable<Report> reports = await reportRepository.GetForPanel(take);
-        IEnumerable<Classification> classifications = await classificationRepository.GetForReportId(
-            [.. reports.Select(r => r.Id)],
-            cancellationToken
-        );
-
-        var rows = reports
-            .Select(report => new
-            {
-                report.Id,
-                report.ReportedAt,
-                report.ReceivedAt,
-                report.Status,
-                report.Latitude,
-                report.Longitude,
-                report.GpsAccuracyM,
-                report.Description,
-                ReporterName = report.Reporter.DisplayName,
-                Media = report
-                    .MediaFiles.OrderBy(m => m.Id)
-                    .Select(media => new
-                    {
-                        media.Id,
-                        media.MediaType,
-                        media.MimeType,
-                        media.SizeBytes,
-                        media.DurationS,
-                    })
-                    .ToList(),
-                Threat = classifications.FirstOrDefault(classification =>
-                    classification.ReportId == report.Id
-                ),
-            })
-            .ToList();
-
-        return
-        [
-            .. rows.Select(row => new PanelReportDto(
-                row.Id,
-                row.ReportedAt,
-                row.ReceivedAt,
-                row.Status.ToString(),
-                row.Latitude,
-                row.Longitude,
-                row.GpsAccuracyM,
-                row.Description,
-                row.ReporterName,
-                row.Media.Count,
-                [
-                    .. ReportStatusTransitions
-                        .AllowedFrom(row.Status)
-                        .Select(status => status.ToString()),
-                ],
-                [
-                    .. row.Media.Select(media => new MediaInfoDto(
-                        media.Id,
-                        media.MediaType.ToString(),
-                        media.MimeType,
-                        media.SizeBytes,
-                        media.DurationS
-                    )),
-                ],
-                row.Threat?.ThreatLevel,
-                row.Threat?.Source.ToString()
-            )),
-        ];
+        return [.. await reports.ToPanelReportDto(classificationRepository, cancellationToken)];
     }
 
     public async Task<(
@@ -229,7 +165,7 @@ public class ReportService(
         if (existing is not null)
         {
             logger.LogInformation(
-                "Zgłoszenie {ClientReportId} już istnieje (id {Id}) — ponowienie",
+                "Report {ClientReportId} already exists (id {Id}) — retrying",
                 meta.ClientReportId,
                 existing.Id
             );
@@ -257,7 +193,7 @@ public class ReportService(
             await storage.DeleteAsync(stored.StorageUri, CancellationToken.None);
 
             logger.LogWarning(
-                "Niezgodny SHA-256: telefon {Client}, serwer {Server}",
+                "Incorrect SHA-256: phone {Client}, server {Server}",
                 meta.MediaSha256,
                 stored.Sha256
             );
@@ -337,7 +273,7 @@ public class ReportService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Nie udało się powiadomić panelu o zgłoszeniu {Id}", report.Id);
+            logger.LogWarning(ex, "Could not report panel about report {Id}", report.Id);
         }
 
         await classificationQueue.EnqueueAsync(report.Id, CancellationToken.None);
@@ -441,11 +377,11 @@ public class ReportService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Nie udało się powiadomić panelu o zmianie {Id}", report.Id);
+            logger.LogWarning(ex, "Could not notify panel about report change. {Id}", report.Id);
         }
 
         logger.LogInformation(
-            "Zgłoszenie {Id}: {From} → {To} (operator {User})",
+            "Report {Id}: {From} → {To} (operator {User})",
             report.Id,
             oldStatus,
             newStatus,
@@ -461,38 +397,35 @@ public class ReportService(
 
         if (m.ClientReportId == Guid.Empty)
         {
-            errors["clientReportId"] = ["Brak identyfikatora zgłoszenia."];
+            errors["clientReportId"] = ["No report id."];
         }
 
         if (m.Latitude is < -90 or > 90 || m.Longitude is < -180 or > 180)
         {
-            errors["location"] = ["Współrzędne poza zakresem."];
+            errors["location"] = ["Location abroad."];
         }
 
         if (m.CapturedAtUtc.Kind != DateTimeKind.Utc)
         {
-            errors["capturedAtUtc"] = ["Czas musi być podany w UTC."];
+            errors["capturedAtUtc"] = ["Time must be UTC."];
         }
         else if (m.CapturedAtUtc > DateTime.UtcNow.AddMinutes(5))
         {
-            errors["capturedAtUtc"] =
-            [
-                "Czas zgłoszenia jest w przyszłości — sprawdź zegar telefonu.",
-            ];
+            errors["capturedAtUtc"] = ["Time of report is in future."];
         }
         else if (m.CapturedAtUtc < DateTime.UtcNow.AddDays(-1))
         {
-            errors["capturedAtUtc"] = ["Zgłoszenie jest starsze niż 24 godziny."];
+            errors["capturedAtUtc"] = ["Report is older than one day."];
         }
 
         if (m.Description is { Length: > 500 })
         {
-            errors["description"] = ["Opis może mieć maksymalnie 500 znaków."];
+            errors["description"] = ["Description has to have maximum 500 characters."];
         }
 
         if (m.MediaSha256 is not { Length: 64 } || !m.MediaSha256.All(Uri.IsHexDigit))
         {
-            errors["mediaSha256"] = ["Nieprawidłowa suma kontrolna."];
+            errors["mediaSha256"] = ["Invalid control sum."];
         }
 
         return errors;

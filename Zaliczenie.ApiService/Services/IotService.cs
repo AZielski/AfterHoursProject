@@ -47,7 +47,7 @@ public class IotService(
         {
             logger.LogError(
                 ex,
-                "IoT: ODRZUCONO wiadomość od {Sender} ({Type}) — nie można odszyfrować: {Error}",
+                "IoT: ODRZUCONO message from {Sender} ({Type}) — could not decipher: {Error}",
                 data.SenderId,
                 data.MessageType,
                 ex.Message
@@ -59,7 +59,7 @@ public class IotService(
         {
             logger.LogError(
                 ex,
-                "IoT: ODRZUCONO wiadomość od {Sender} ({Type}) - nieprawidłowy format.",
+                "IoT: ODRZUCONO message from {Sender} ({Type}) - incorrect format.",
                 data.SenderId,
                 data.MessageType
             );
@@ -92,10 +92,12 @@ public class IotService(
     {
         minutes = Math.Clamp(minutes, 1, 24 * 60);
 
-        return await trackedObjectsRepository.GetRecentlySeen(
-            DateTime.UtcNow.AddMinutes(-minutes),
-            cancellationToken
-        );
+        return (
+            await trackedObjectsRepository.GetRecentlySeen(
+                DateTime.UtcNow.AddMinutes(-minutes),
+                cancellationToken
+            )
+        ).ToTrackDto();
     }
 
     public async Task<List<ClassificationDto>> GetTracksClassifications(
@@ -109,30 +111,7 @@ public class IotService(
     public async Task<List<IotDeviceDto>> GetDevices(CancellationToken cancellationToken)
     {
         var query = await iotDevicesRepository.GetIotDevices(cancellationToken);
-
-        return
-        [
-            .. query.Select(x => new IotDeviceDto(
-                x.Id,
-                x.BaseStation.Code,
-                x.BaseStation.Name,
-                x.DeviceType.ToString(),
-                x.SerialNumber,
-                x.Model,
-                x.DriverName,
-                x.DriverVersion,
-                x.Status.ToString(),
-                x.LastSeenAt,
-                x.HealthReports.OrderByDescending(h => h.TestedAt)
-                    .Select(h => h.ErrorCode)
-                    .FirstOrDefault(),
-                x.HealthReports.OrderByDescending(h => h.TestedAt)
-                    .Select(h => (double?)h.TemperatureC)
-                    .FirstOrDefault(),
-                x.BaseStation.Latitude,
-                x.BaseStation.Longitude
-            )),
-        ];
+        return [.. query.ToDeviceDto()];
     }
 
     private async Task<IotServiceResultStatus> RegisterMessage(

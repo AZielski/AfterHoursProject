@@ -148,6 +148,7 @@ builder.Services.AddTransient<IReportService, ReportService>();
 builder.Services.AddTransient<IAlertRepository, AlertRepository>();
 builder.Services.AddTransient<IDevicesRepository, DevicesRepository>();
 builder.Services.AddTransient<ITrackedObjectsRepository, TrackedObjectRepository>();
+builder.Services.AddTransient<ITrackPointRepository, TrackPointRepository>();
 builder.Services.AddTransient<IDashboardService, DashboardService>();
 builder.Services.AddTransient<IUserRepository, UserRepository>();
 builder.Services.AddTransient<IAdminService, AdminService>();

@@ -8,6 +8,7 @@ using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Services;
+using Zaliczenie.ApiService.Repositories;
 using Zaliczenie.ApiService.Tests.TestInfrastructure;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
@@ -41,7 +42,14 @@ public class TrackingServiceTests(PostgresFixture postgres) : IAsyncLifetime
 
     public async Task DisposeAsync() => await db.DisposeAsync();
 
-    private TrackingService Service() => new(db, queue, hub, NullLogger<TrackingService>.Instance);
+    private TrackingService Service() =>
+        new(
+            queue,
+            hub,
+            new TrackedObjectRepository(db),
+            new TrackPointRepository(db),
+            NullLogger<TrackingService>.Instance
+        );
 
     private async Task<SensorDetection> DetectionAsync(
         DateTime at,
@@ -182,7 +190,7 @@ public class TrackingServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task NotifyTrack_UnknownTrack_SendsNothing()
     {
-        await Service().NotifyTrackAsync(12345);
+        await Service().NotifyTrackAsync(12345, CancellationToken.None);
 
         await hub.Clients.All.DidNotReceiveWithAnyArgs().TrackUpdated(default!);
     }

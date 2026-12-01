@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Repositories;
 using Zaliczenie.ApiService.Tests.TestInfrastructure;
@@ -140,10 +141,8 @@ public class IotRepositoriesTests(PostgresFixture postgres)
         await db.TrackPointAsync(older, now.AddMinutes(-10), 52.30, 21.30);
         await db.TrackPointAsync(tooOld, now.AddHours(-3), 52.40, 21.40);
 
-        var tracks = await new TrackedObjectRepository(db).GetRecentlySeen(
-            now.AddMinutes(-30),
-            default
-        );
+        var tracks = (await new TrackedObjectRepository(db).GetRecentlySeen(now.AddMinutes(-30),
+            default)).ToTrackDto();
 
         Assert.Equal([recent.Id, older.Id], tracks.Select(t => t.Id));
         var first = tracks[0];
@@ -177,10 +176,8 @@ public class IotRepositoriesTests(PostgresFixture postgres)
         await db.TrackPointAsync(withPoints, DateTime.UtcNow, 52.2, 21.2, station.Devices[1]);
         await db.TrackPointAsync(withPoints, DateTime.UtcNow, 52.3, 21.3); // e.g. from a report
 
-        var tracks = await new TrackedObjectRepository(db).GetRecentlySeen(
-            DateTime.UtcNow.AddHours(-1),
-            default
-        );
+        var tracks = (await new TrackedObjectRepository(db).GetRecentlySeen(DateTime.UtcNow.AddHours(-1),
+            default)).ToTrackDto();
 
         var track = Assert.Single(tracks);
         Assert.Equal(withPoints.Id, track.Id);

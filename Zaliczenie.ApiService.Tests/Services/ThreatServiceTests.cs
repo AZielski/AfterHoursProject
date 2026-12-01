@@ -10,8 +10,7 @@ using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Repositories;
 using Zaliczenie.ApiService.Services;
 using Zaliczenie.ApiService.Tests.TestInfrastructure;
-using Zaliczenie.ApiService.Threats;
-using Zaliczenie.ApiService.Threats.Data;
+using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -54,9 +53,10 @@ public class ThreatServiceTests(PostgresFixture postgres) : IAsyncLifetime
             new TrackedObjectRepository(db),
             classifier,
             new TrackingService(
-                db,
                 Substitute.For<IClassificationQueue>(),
                 hub,
+                new TrackedObjectRepository(db),
+                new TrackPointRepository(db),
                 NullLogger<TrackingService>.Instance
             ),
             hub,

@@ -5,13 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
+using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Repositories.Interfaces;
 using Zaliczenie.ApiService.Services.Interfaces;
-using Zaliczenie.ApiService.Threats;
-using Zaliczenie.ApiService.Threats.Data;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -54,7 +53,6 @@ public class ThreatService(
         alert.AcknowledgedById = me.Id;
         alert.AcknowledgedAt = DateTime.UtcNow;
 
-        // Saves the alert change together with the audit entry (same DbContext).
         await auditLogRepository.AddAuditLog(
             new AuditLog
             {
@@ -437,7 +435,6 @@ public class ThreatService(
             Justification = string.Join(" ", suggestion.Reasons),
         };
 
-        // Add() saves the context, so the track update goes in the same SaveChanges.
         await classificationRepository.Add(classification, cancellationToken);
 
         logger.LogInformation(
@@ -449,7 +446,7 @@ public class ThreatService(
         );
 
         await UpdateAlertsAsync(classification, actorId: null, cancellationToken);
-        await tracking.NotifyTrackAsync(trackId);
+        await tracking.NotifyTrackAsync(trackId, cancellationToken);
     }
 
     private async Task UpdateAlertsAsync(
@@ -546,54 +543,13 @@ public class ThreatService(
         try
         {
             var dto = await reportRepository.GetForPanel(500);
-            IEnumerable<Classification> classifications =
-                await classificationRepository.GetForReportId(
-                    [.. dto.Select(r => r.Id)],
-                    cancellationToken
-                );
-
-            var mapped = dto.Select(x => new PanelReportDto(
-                x.Id,
-                x.ReportedAt,
-                x.ReceivedAt,
-                x.Status.ToString(),
-                x.Latitude,
-                x.Longitude,
-                x.GpsAccuracyM,
-                x.Description,
-                x.Reporter.DisplayName,
-                x.MediaFiles.Count,
-                [
-                    .. ReportStatusTransitions
-                        .AllowedFrom(x.Status)
-                        .Select(status => status.ToString()),
-                ],
-                [
-                    .. x
-                        .MediaFiles.OrderBy(m => m.Id)
-                        .Select(media => new MediaInfoDto(
-                            media.Id,
-                            media.MediaType.ToString(),
-                            media.MimeType,
-                            media.SizeBytes,
-                            media.DurationS
-                        )),
-                ],
-                x.Incident?.ThreatLevel,
-                classifications
-                    .FirstOrDefault(classification => classification.ReportId == reportId)
-                    ?.Source.ToString()
-            ));
+            var mapped = await dto.ToPanelReportDto(classificationRepository, cancellationToken);
 
             await hub.Clients.All.ReportUpdated(mapped.First(x => x.Id == reportId));
         }
         catch (Exception ex)
         {
-            logger.LogWarning(
-                ex,
-                "Nie udało się powiadomić o aktualizacji zgłoszenia {Id}",
-                reportId
-            );
+            logger.LogWarning(ex, "Could not inform about report update. {Id}", reportId);
         }
     }
 

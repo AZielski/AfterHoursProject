@@ -48,11 +48,12 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var hub = Substitute.For<IHubContext<ReportsHub, IReportsHubClient>>();
         var tracking = new TrackingService(
-            db,
-            Substitute.For<IClassificationQueue>(),
-            hub,
-            NullLogger<TrackingService>.Instance
-        );
+                Substitute.For<IClassificationQueue>(),
+                hub,
+                new TrackedObjectRepository(db),
+                new TrackPointRepository(db),
+                NullLogger<TrackingService>.Instance
+            );
         var keys = new IotKeyProvider(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(

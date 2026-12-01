@@ -9,5 +9,5 @@ public interface ITrackingService
         CancellationToken cancellationToken
     );
     Task MarkLostTracksAsync(TimeSpan silence, CancellationToken cancellationToken);
-    Task NotifyTrackAsync(long trackId);
+    Task NotifyTrackAsync(long trackId, CancellationToken cancellationToken);
 }

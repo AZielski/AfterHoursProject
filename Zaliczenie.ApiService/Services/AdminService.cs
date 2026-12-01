@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data.Entities;
@@ -18,8 +17,6 @@ public class AdminService(
     ILogger<AdminService> logger
 ) : IAdminService
 {
-    private const string NoPesel = "—";
-
     public async Task<List<AdminUserDto>> GetUsersList(
         string? search,
         string? role,
@@ -35,22 +32,7 @@ public class AdminService(
             members[r] = await keycloakAdmin.GetUserIdsInRoleAsync(r, cancellationToken);
         }
 
-        return
-        [
-            .. users
-                .Select(user => new AdminUserDto(
-                    user.Id,
-                    user.ExternalSubject,
-                    user.DisplayName ?? user.Email ?? user.ExternalSubject,
-                    user.Email,
-                    NoPesel,
-                    user.IsActive,
-                    user.CreatedAt,
-                    user.LastLoginAt,
-                    [.. AppRoles.Manageable.Where(r => members[r].Contains(user.ExternalSubject))]
-                ))
-                .Where(u => role is null || u.Roles.Contains(role)),
-        ];
+        return [.. users.ToAdmin(members).Where(u => role is null || u.Roles.Contains(role))];
     }
 
     public async Task<AdminServiceResultStatus> TrySetUserActive(
@@ -73,8 +55,6 @@ public class AdminService(
             return AdminServiceResultStatus.Conflict;
         }
 
-        // Keycloak is the source of truth for sign-in, so update it first; only persist the
-        // local flag once it succeeds, and surface an upstream failure instead of a bare 500.
         try
         {
             await keycloakAdmin.SetEnabledAsync(

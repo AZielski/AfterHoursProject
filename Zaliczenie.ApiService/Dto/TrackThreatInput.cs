@@ -1,4 +1,4 @@
-namespace Zaliczenie.ApiService.Threats.Data;
+namespace Zaliczenie.ApiService.Dto;
 
 public sealed record TrackThreatInput(
     DateTime FirstSeenAtUtc,

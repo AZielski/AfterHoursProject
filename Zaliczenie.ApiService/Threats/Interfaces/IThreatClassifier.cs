@@ -1,4 +1,4 @@
-using Zaliczenie.ApiService.Threats.Data;
+using Zaliczenie.ApiService.Dto;
 
 namespace Zaliczenie.ApiService.Threats.Interfaces;
 

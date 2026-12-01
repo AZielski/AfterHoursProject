@@ -1,5 +1,5 @@
 using Zaliczenie.ApiService.Threats;
-using Zaliczenie.ApiService.Threats.Data;
+using Zaliczenie.ApiService.Dto;
 
 namespace Zaliczenie.ApiService.Tests.Unit;
 

@@ -16,10 +16,10 @@ public class RepositoryBase<T>(AppDbContext ctx)
         await ctx.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task Add(IEnumerable<T> data)
+    public async Task Add(IEnumerable<T> data, CancellationToken cancellationToken)
     {
-        await Table.AddRangeAsync(data);
-        await ctx.SaveChangesAsync();
+        await Table.AddRangeAsync(data, cancellationToken);
+        await ctx.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService.Repositories;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -56,9 +57,10 @@ public class IotIngestionServiceTests(PostgresFixture postgres) : IAsyncLifetime
             hub,
             NullLogger<IotIngestionService>.Instance,
             new TrackingService(
-                db,
                 Substitute.For<IClassificationQueue>(),
                 hub,
+                new TrackedObjectRepository(db),
+                new TrackPointRepository(db),
                 NullLogger<TrackingService>.Instance
             )
         );

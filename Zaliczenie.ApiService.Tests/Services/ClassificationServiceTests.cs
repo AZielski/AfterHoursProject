@@ -51,9 +51,10 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
             new TrackedObjectRepository(context),
             hub,
             new TrackingService(
-                context,
                 Substitute.For<IClassificationQueue>(),
                 hub,
+                new TrackedObjectRepository(context),
+                new TrackPointRepository(context),
                 NullLogger<TrackingService>.Instance
             )
         );

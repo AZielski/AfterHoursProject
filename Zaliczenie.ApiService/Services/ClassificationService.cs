@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Zaliczenie.ApiService.Auth;
-using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
@@ -39,23 +38,7 @@ public class ClassificationService(
             cancellationToken
         );
 
-        return rows.Select(r => new ClassificationQueueItemDto(
-                r.Id,
-                r.ReportId is not null ? "report" : "track",
-                r.ReportId,
-                r.TrackedObjectId,
-                r.AiLevel,
-                r.AiConfidence,
-                string.IsNullOrWhiteSpace(r.AiJustification) ? [] : [r.AiJustification],
-                r.ReportDescription,
-                r.ThumbnailMediaId,
-                r.CreatedAt,
-                r.OfficerLevel,
-                r.OfficerJustification,
-                r.OfficerName,
-                r.ReviewedAt
-            ))
-            .ToList();
+        return rows.ToQueueItemDto();
     }
 
     public async Task<ReviewOutcome> Review(
@@ -144,7 +127,7 @@ public class ClassificationService(
         }
         else if (review.TrackedObjectId is long tracked)
         {
-            await trackingService.NotifyTrackAsync(tracked);
+            await trackingService.NotifyTrackAsync(tracked, cancellationToken);
         }
     }
 
@@ -152,55 +135,16 @@ public class ClassificationService(
     {
         try
         {
-            var dto = await reportRepository.GetForPanel(500);
-            IEnumerable<Classification> classifications =
-                await classificationRepository.GetForReportId(
-                    [.. dto.Select(r => r.Id)],
-                    cancellationToken
-                );
-
-            var mapped = dto.Select(x => new PanelReportDto(
-                x.Id,
-                x.ReportedAt,
-                x.ReceivedAt,
-                x.Status.ToString(),
-                x.Latitude,
-                x.Longitude,
-                x.GpsAccuracyM,
-                x.Description,
-                x.Reporter.DisplayName,
-                x.MediaFiles.Count,
-                [
-                    .. ReportStatusTransitions
-                        .AllowedFrom(x.Status)
-                        .Select(status => status.ToString()),
-                ],
-                [
-                    .. x
-                        .MediaFiles.OrderBy(m => m.Id)
-                        .Select(media => new MediaInfoDto(
-                            media.Id,
-                            media.MediaType.ToString(),
-                            media.MimeType,
-                            media.SizeBytes,
-                            media.DurationS
-                        )),
-                ],
-                x.Incident?.ThreatLevel,
-                classifications
-                    .FirstOrDefault(classification => classification.ReportId == reportId)
-                    ?.Source.ToString()
-            ));
-
+            var reports = await reportRepository.GetForPanel(500);
+            var mapped = await reports.ToPanelReportDto(
+                classificationRepository,
+                cancellationToken
+            );
             await hub.Clients.All.ReportUpdated(mapped.First(x => x.Id == reportId));
         }
         catch (Exception ex)
         {
-            logger.LogWarning(
-                ex,
-                "Nie udało się powiadomić o aktualizacji zgłoszenia {Id}",
-                reportId
-            );
+            logger.LogWarning(ex, "Could not inform about report update {Id}", reportId);
         }
     }
 
@@ -236,7 +180,7 @@ public class ClassificationService(
                 await alertRepository.Add(alert, cancellationToken);
 
                 logger.LogWarning(
-                    "ALERT {AlertId}: zgłoszenie {ReportId}, poziom {Level}",
+                    "ALERT {AlertId}: report {ReportId}, level {Level}",
                     alert.Id,
                     classification.ReportId,
                     classification.ThreatLevel
@@ -289,7 +233,7 @@ public class ClassificationService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Nie udało się powiadomić o alercie {Id}", alertId);
+            logger.LogWarning(ex, "Could not inform about alert {Id}", alertId);
         }
     }
 }

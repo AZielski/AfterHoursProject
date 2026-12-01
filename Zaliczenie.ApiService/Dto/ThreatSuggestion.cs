@@ -1,4 +1,4 @@
-namespace Zaliczenie.ApiService.Threats;
+namespace Zaliczenie.ApiService.Dto;
 
 public sealed record ThreatSuggestion(
     int Level,
