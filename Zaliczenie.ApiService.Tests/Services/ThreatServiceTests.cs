@@ -4,13 +4,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
+using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
 using Zaliczenie.ApiService.Repositories;
 using Zaliczenie.ApiService.Services;
 using Zaliczenie.ApiService.Tests.TestInfrastructure;
-using Zaliczenie.ApiService.Dto;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 

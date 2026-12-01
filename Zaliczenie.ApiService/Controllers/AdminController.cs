@@ -64,7 +64,11 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
         (int)HttpStatusCode.BadRequest,
         Description = "Role was not recognized."
     )]
-    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.BadGateway, Description = "Identity provider (Keycloak) unavailable.")]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        (int)HttpStatusCode.BadGateway,
+        Description = "Identity provider (Keycloak) unavailable."
+    )]
     [ProducesResponseType(
         typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
@@ -118,7 +122,11 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
         (int)HttpStatusCode.Conflict,
         Description = "You cannot block yourself."
     )]
-    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.BadGateway, Description = "Identity provider (Keycloak) unavailable.")]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        (int)HttpStatusCode.BadGateway,
+        Description = "Identity provider (Keycloak) unavailable."
+    )]
     [ProducesResponseType(
         typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,

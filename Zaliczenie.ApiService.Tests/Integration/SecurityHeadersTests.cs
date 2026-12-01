@@ -19,7 +19,5 @@ public class SecurityHeadersTests(ApiFactory api)
     }
 
     private static string? Value(HttpResponseMessage response, string name) =>
-        response.Headers.TryGetValues(name, out var values)
-            ? string.Join(" ", values)
-            : null;
+        response.Headers.TryGetValues(name, out var values) ? string.Join(" ", values) : null;
 }

@@ -31,7 +31,7 @@ public class TrackedObjectRepository(AppDbContext ctx)
         return await Table
             .Where(t => t.LastSeenAt >= since && t.TrackPoints.Count != 0)
             .Include(t => t.TrackPoints)
-            .ThenInclude(p => p.Detection!.Device.BaseStation)
+                .ThenInclude(p => p.Detection!.Device.BaseStation)
             .OrderByDescending(t => t.LastSeenAt)
             .Take(50)
             .ToListAsync(cancellationToken);
