@@ -11,7 +11,8 @@
           <Include>[Zaliczenie.*]*</Include>
           <Exclude>[Zaliczenie.*.Tests]*</Exclude>
           <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
-          <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <!-- Not CompilerGeneratedAttribute: it would drop every async method (state machines). -->
+          <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
           <SkipAutoProps>true</SkipAutoProps>
         </Configuration>
       </DataCollector>

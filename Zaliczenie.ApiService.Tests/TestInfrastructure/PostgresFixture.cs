@@ -51,10 +51,14 @@ public sealed class PostgresFixture : IAsyncLifetime
                 .Options
         );
 
+    // No pooling: every test has its own database, and Npgsql keeps a separate pool per
+    // connection string, so idle pooled connections from ~200 test databases would exceed
+    // PostgreSQL's max_connections (100) and fail with "53300: too many clients already".
     private string ConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(container.GetConnectionString())
         {
             Database = database,
+            Pooling = false,
         }.ConnectionString;
 
     private async Task ExecuteAsync(string sql)

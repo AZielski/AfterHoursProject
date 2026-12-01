@@ -263,4 +263,43 @@ public class ClassificationRepositoryTests(PostgresFixture postgres)
             (await repository.GetForReportId([report.Id], default)).Select(c => c.Id)
         );
     }
+
+    [Fact]
+    public async Task ReportClassifications_OnlyThatReport_NewestFirst_WithOfficerName()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        await using var db = database.NewContext();
+        var report = await db.ReportAsync(await db.UserAsync());
+        var officer = await db.UserAsync(displayName: "Piotr Oficer", role: UserRole.Officer);
+        var now = DateTime.UtcNow;
+        var ai = await db.AiClassificationAsync(report, level: 3, createdAt: now.AddMinutes(-5));
+        var review = await db.OfficerReviewAsync(ai, officer, level: 1, createdAt: now);
+        await db.AiClassificationAsync(await db.ReportAsync(await db.UserAsync()), level: 4);
+
+        var list = await new ClassificationRepository(db).ReportClassifications(report.Id, default);
+
+        Assert.Equal([review.Id, ai.Id], list.Select(c => c.Id));
+        Assert.Equal("Officer", list[0].Source);
+        Assert.Equal("Piotr Oficer", list[0].OfficerName);
+        Assert.Equal(ai.Id, list[0].BasedOnAiId);
+        Assert.Equal("Ai", list[1].Source);
+        Assert.Null(list[1].OfficerName);
+        Assert.Equal("heuristic", list[1].AiModel);
+    }
+
+    [Fact]
+    public async Task AnyAsync_TrueOnlyForAiClassificationOfThatReport()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        await using var db = database.NewContext();
+        var report = await db.ReportAsync(await db.UserAsync());
+        var otherReport = await db.ReportAsync(await db.UserAsync());
+        var ai = await db.AiClassificationAsync(report);
+        var review = await db.OfficerReviewAsync(ai, await db.UserAsync(), level: 1);
+        var repository = new ClassificationRepository(db);
+
+        Assert.True(await repository.AnyAsync(report.Id, ai.Id, default));
+        Assert.False(await repository.AnyAsync(otherReport.Id, ai.Id, default));
+        Assert.False(await repository.AnyAsync(report.Id, review.Id, default));
+    }
 }
