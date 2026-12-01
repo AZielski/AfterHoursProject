@@ -66,7 +66,11 @@ public sealed class OidcAuthService(ILogger<OidcAuthService> logger) : IUserSess
             result.IdentityToken
         );
 
-        logger.LogInformation("Logowanie: zalogowano {Name}", DisplayName);
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("Logowanie: zalogowano {Name}", DisplayName);
+        }
+
         return true;
     }
 

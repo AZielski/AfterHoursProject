@@ -233,6 +233,3 @@ app.MapDefaultEndpoints();
 app.MapHub<ReportsHub>(ReportsHubContract.Path);
 
 await app.RunAsync();
-
-// Makes the top-level Program class public for WebApplicationFactory<Program> in integration tests.
-public partial class Program;

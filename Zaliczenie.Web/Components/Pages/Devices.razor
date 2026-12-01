@@ -322,7 +322,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        refreshCts.Cancel();
+        await refreshCts.CancelAsync();
         refreshCts.Dispose();
 
         if (hub is not null)

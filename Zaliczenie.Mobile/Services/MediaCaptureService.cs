@@ -76,7 +76,10 @@ public class MediaCaptureService(IMediaPicker mediaPicker, ILogger<MediaCaptureS
 
         if (result is null)
         {
-            logger.LogInformation("Aparat: użytkownik anulował ({Kind})", kind);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Aparat: użytkownik anulował ({Kind})", kind);
+            }
             return null;
         }
 
@@ -114,10 +117,14 @@ public class MediaCaptureService(IMediaPicker mediaPicker, ILogger<MediaCaptureS
             if (recovered is null && item.Kind == wanted && item.Files.Count > 0)
             {
                 recovered = item.Files[0];
-                logger.LogInformation(
-                    "Aparat: odzyskano wynik po restarcie aplikacji ({Kind})",
-                    kind
-                );
+
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation(
+                        "Aparat: odzyskano wynik po restarcie aplikacji ({Kind})",
+                        kind
+                    );
+                }
             }
 
             await MediaPicker.ClearRecoveredMediaPickerResultAsync(item.Id);
@@ -155,12 +162,15 @@ public class MediaCaptureService(IMediaPicker mediaPicker, ILogger<MediaCaptureS
 
         var sha256 = await ComputeSha256Async(targetPath);
 
-        logger.LogInformation(
-            "Aparat: zapisano {Kind}, {Size} B, SHA-256 {Hash}",
-            kind,
-            sizeBytes,
-            sha256
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Aparat: zapisano {Kind}, {Size} B, SHA-256 {Hash}",
+                kind,
+                sizeBytes,
+                sha256
+            );
+        }
 
         return new CapturedMedia(
             targetPath,

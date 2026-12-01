@@ -164,11 +164,14 @@ public class ReportService(
 
         if (existing is not null)
         {
-            logger.LogInformation(
-                "Report {ClientReportId} already exists (id {Id}) — retrying",
-                meta.ClientReportId,
-                existing.Id
-            );
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Report {ClientReportId} already exists (id {Id}) — retrying",
+                    meta.ClientReportId,
+                    existing.Id
+                );
+            }
 
             return new(
                 new CreateReportResponse(
@@ -258,13 +261,16 @@ public class ReportService(
             throw;
         }
 
-        logger.LogInformation(
-            "Przyjęto zgłoszenie {Id} ({Kind}, {Size} B) od {User}",
-            report.Id,
-            type.Kind,
-            stored.SizeBytes,
-            me.Id
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Przyjęto zgłoszenie {Id} ({Kind}, {Size} B) od {User}",
+                report.Id,
+                type.Kind,
+                stored.SizeBytes,
+                me.Id
+            );
+        }
 
         try
         {
@@ -380,13 +386,16 @@ public class ReportService(
             logger.LogWarning(ex, "Could not notify panel about report change. {Id}", report.Id);
         }
 
-        logger.LogInformation(
-            "Report {Id}: {From} → {To} (operator {User})",
-            report.Id,
-            oldStatus,
-            newStatus,
-            me.Id
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Report {Id}: {From} → {To} (operator {User})",
+                report.Id,
+                oldStatus,
+                newStatus,
+                me.Id
+            );
+        }
 
         return ReportServiceResultStatus.OK;
     }

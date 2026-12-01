@@ -103,7 +103,7 @@ public class TrackingService(
 
             await trackPointRepository.Add(trackPoint, cancellationToken);
 
-            if (best is null)
+            if (best is null && logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation(
                     "Śledzenie: nowy obiekt {TrackId} ({Lat:F5}, {Lon:F5})",
@@ -152,7 +152,10 @@ public class TrackingService(
 
         foreach (var id in lost.Select(t => t.Id))
         {
-            logger.LogInformation("Tracking: object lost {TrackId}", id);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Tracking: object lost {TrackId}", id);
+            }
             await NotifyTrackAsync(id, cancellationToken);
         }
     }

@@ -187,11 +187,14 @@
     private async Task OnSearchInput(ChangeEventArgs e)
     {
         search = e.Value?.ToString() ?? "";
-        debounce?.Cancel();
-        debounce = new CancellationTokenSource();
+
+        await CancelDebounce();
+        var current = new CancellationTokenSource();
+        debounce = current;
+
         try
         {
-            await Task.Delay(300, debounce.Token);
+            await Task.Delay(300, current.Token);
             await LoadAsync();
         }
         catch (TaskCanceledException) { }
@@ -270,5 +273,16 @@
         _ => "text-bg-info"
     };
 
-    public void Dispose() => debounce?.Cancel();
+    private async Task CancelDebounce()
+    {
+        if (debounce is not null)
+        {
+            await debounce.CancelAsync();
+            debounce.Dispose();
+        }
+
+        debounce = null;
+    }
+
+    public async void Dispose() => await CancelDebounce();
 }

@@ -102,7 +102,7 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     private static DeviceHealth Health(string status = "Ok") =>
         new(DateTime.UtcNow, status, true, 23.5, 15, null, null);
 
-    private async Task RegisterAsync(IotService service) =>
+    private static async Task RegisterAsync(IotService service) =>
         Assert.Equal(
             IotServiceResultStatus.Ok,
             await service.TryReceive(

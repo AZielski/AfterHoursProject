@@ -30,7 +30,7 @@ public class IotEndpointsTests(ApiFactory api)
             Details: null
         );
 
-    private async Task RegisterStationAsync(HttpClient client)
+    private static async Task RegisterStationAsync(HttpClient client)
     {
         var registration = new StationRegistration(
             StationCode: Station,

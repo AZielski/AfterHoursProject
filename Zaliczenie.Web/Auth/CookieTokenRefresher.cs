@@ -104,10 +104,13 @@ public static class CookieTokenRefresher
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogInformation(
-                    "Token refresh rejected by Keycloak ({StatusCode}), signing the user out",
-                    (int)response.StatusCode
-                );
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation(
+                        "Token refresh rejected by Keycloak ({StatusCode}), signing the user out",
+                        (int)response.StatusCode
+                    );
+                }
                 return null;
             }
 

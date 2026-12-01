@@ -30,6 +30,7 @@ namespace Zaliczenie.ApiService.Tests.Services;
 public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static readonly byte[] Photo = Encoding.UTF8.GetBytes("not really a png");
+    private static readonly string[] ClosedOnly = ["Closed"];
 
     private readonly IReportRepository reports = Substitute.For<IReportRepository>();
     private readonly IMediaStorage storage = Substitute.For<IMediaStorage>();
@@ -122,7 +123,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
         );
     }
 
-    private static IFormFile File(byte[]? content = null, string contentType = "image/png")
+    private static FormFile File(byte[]? content = null, string contentType = "image/png")
     {
         content ??= Photo;
         return new FormFile(new MemoryStream(content), 0, content.Length, "file", "photo")
@@ -440,7 +441,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 Arg.Is<ReportStatusChangedEvent>(e =>
                     e.Id == 7
                     && e.Status == "Confirmed"
-                    && e.AllowedNextStatuses.SequenceEqual(new[] { "Closed" })
+                    && e.AllowedNextStatuses.SequenceEqual(ClosedOnly)
                     && e.ChangedBy == "Anna Operator"
                 )
             );

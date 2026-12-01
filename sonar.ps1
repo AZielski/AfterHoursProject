@@ -28,7 +28,8 @@ dotnet sonarscanner begin `
     /d:sonar.host.url="$HostUrl" `
     /d:sonar.token="$Token" `
     /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" `
-    /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Tests/**,**/Zaliczenie.Tests.Python/**,**/Program.cs"
+    /d:sonar.exclusions="**/Migrations/**" `
+    /d:sonar.coverage.exclusions="**/*.Tests/**,**/Zaliczenie.Tests.Python/**,**/Program.cs"
 if ($LASTEXITCODE -ne 0) { throw "sonarscanner begin failed" }
 
 try {

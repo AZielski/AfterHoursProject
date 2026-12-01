@@ -108,4 +108,4 @@ app.MapAuthEndpoints();
 app.MapDefaultEndpoints();
 app.MapPanelMediaEndpoints();
 
-app.Run();
+await app.RunAsync();

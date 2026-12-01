@@ -25,7 +25,7 @@ public class EmptyListResponsesTests
         var result = await Threats(service).GetAlerts(true, default);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<AlertDto>>(ok.Value));
+        Assert.Empty(Assert.IsType<IEnumerable<AlertDto>>(ok.Value, exactMatch: false));
     }
 
     [Fact]
@@ -37,6 +37,6 @@ public class EmptyListResponsesTests
         var result = await Threats(service).GetClassifications(1, default);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<ClassificationDto>>(ok.Value));
+        Assert.Empty(Assert.IsType<IEnumerable<ClassificationDto>>(ok.Value, exactMatch: false));
     }
 }

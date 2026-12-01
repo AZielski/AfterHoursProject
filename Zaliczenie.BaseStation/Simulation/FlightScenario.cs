@@ -61,15 +61,18 @@ public sealed class FlightScenario
             )
         );
 
-        logger.LogInformation(
-            "Scenariusz: {Kind} {Id} — kurs {Heading:F0}°, {Speed} m/s, {Altitude} m, ok. {Seconds:F0} s",
-            isBird ? "ptak" : "dron",
-            id,
-            heading,
-            speed,
-            altitude,
-            duration.TotalSeconds
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Scenariusz: {Kind} {Id} — kurs {Heading:F0}°, {Speed} m/s, {Altitude} m, ok. {Seconds:F0} s",
+                isBird ? "ptak" : "dron",
+                id,
+                heading,
+                speed,
+                altitude,
+                duration.TotalSeconds
+            );
+        }
     }
 
     private sealed record Flight(

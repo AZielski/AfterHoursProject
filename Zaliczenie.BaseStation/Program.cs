@@ -24,4 +24,4 @@ builder.Services.AddHttpClient<IotUplinkClient>(client =>
 );
 builder.Services.AddHostedService<StationWorker>();
 
-builder.Build().Run();
+await builder.Build().RunAsync();

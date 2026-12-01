@@ -1,0 +1,11 @@
+is_global = true
+
+# Asp.Versioning: AV0029 (AddApiVersioning().AddOpenApi()) and AV0030
+# (MapOpenApi().WithDocumentPerVersion()) both need the Asp.Versioning.OpenApi package.
+# Every released version of it (up to 10.2.3) requires Microsoft.OpenApi < 3.0, while
+# Microsoft.AspNetCore.OpenApi 11 requires Microsoft.OpenApi >= 3.11, so the two cannot be
+# used together. The API has a single version (v1), described by AddOpenApi("v1").
+# A global config (not .editorconfig) so it also covers source-generated files.
+# Re-enable these once Asp.Versioning.OpenApi supports Microsoft.OpenApi 3.
+dotnet_diagnostic.AV0029.severity = none
+dotnet_diagnostic.AV0030.severity = none

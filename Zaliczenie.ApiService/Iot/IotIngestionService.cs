@@ -79,11 +79,14 @@ public class IotIngestionService(
         }
 
         await db.SaveChangesAsync(ct);
-        logger.LogInformation(
-            "IoT: stacja {Code} zarejestrowana ({Count} urządzeń)",
-            registration.StationCode,
-            registration.Devices.Count
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "IoT: stacja {Code} zarejestrowana ({Count} urządzeń)",
+                registration.StationCode,
+                registration.Devices.Count
+            );
+        }
     }
 
     public async Task<bool> SaveTelemetryAsync(
@@ -217,14 +220,20 @@ public class IotIngestionService(
 
         if (oldStatus != device.Status)
         {
-            logger.Log(
-                device.Status == DeviceStatus.Online ? LogLevel.Information : LogLevel.Warning,
-                "IoT: {Serial} {Old} → {New} {Error}",
-                serialNumber,
-                oldStatus,
-                device.Status,
-                health.ErrorCode
-            );
+            var level =
+                device.Status == DeviceStatus.Online ? LogLevel.Information : LogLevel.Warning;
+
+            if (logger.IsEnabled(level))
+            {
+                logger.Log(
+                    level,
+                    "IoT: {Serial} {Old} → {New} {Error}",
+                    serialNumber,
+                    oldStatus,
+                    device.Status,
+                    health.ErrorCode
+                );
+            }
 
             await NotifyDeviceAsync(device.Id);
         }

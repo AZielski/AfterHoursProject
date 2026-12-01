@@ -296,12 +296,15 @@ public class ThreatService(
 
         await classificationRepository.Add(classification, cancellationToken);
 
-        logger.LogInformation(
-            "Klasyfikacja AI: zgłoszenie {Id} → poziom {Level} (pewność {Confidence:P0})",
-            reportId,
-            suggestion.Level,
-            suggestion.Confidence
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Klasyfikacja AI: zgłoszenie {Id} → poziom {Level} (pewność {Confidence:P0})",
+                reportId,
+                suggestion.Level,
+                suggestion.Confidence
+            );
+        }
 
         await UpdateAlertsAsync(classification, actorId: null, cancellationToken);
         await NotifyReportUpdatedAsync(reportId, cancellationToken);
@@ -400,9 +403,21 @@ public class ThreatService(
             }
         }
 
-        var minDistance = points.Min(p =>
-            stations.Min(s => GeoMath.DistanceM(s.Latitude, s.Longitude, p.Latitude, p.Longitude))
-        );
+        // Smallest distance between any track point and any detecting station. A plain loop
+        // instead of nested Min(...) lambdas: those make the compiler bind the lambdas against
+        // every Min overload (CS9236), and anonymous types rule out explicit type arguments.
+        var minDistance = double.MaxValue;
+
+        foreach (var p in points)
+        {
+            foreach (var s in stations)
+            {
+                minDistance = Math.Min(
+                    minDistance,
+                    GeoMath.DistanceM(s.Latitude, s.Longitude, p.Latitude, p.Longitude)
+                );
+            }
+        }
 
         var suggestion = await classifier.ClassifyTrackAsync(
             new TrackThreatInput(
@@ -437,13 +452,16 @@ public class ThreatService(
 
         await classificationRepository.Add(classification, cancellationToken);
 
-        logger.LogInformation(
-            "Klasyfikacja AI trasy {Id}: {Type}, poziom {Level} (pewność {Confidence:P0})",
-            trackId,
-            suggestion.ObjectType,
-            suggestion.Level,
-            suggestion.Confidence
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Klasyfikacja AI trasy {Id}: {Type}, poziom {Level} (pewność {Confidence:P0})",
+                trackId,
+                suggestion.ObjectType,
+                suggestion.Level,
+                suggestion.Confidence
+            );
+        }
 
         await UpdateAlertsAsync(classification, actorId: null, cancellationToken);
         await tracking.NotifyTrackAsync(trackId, cancellationToken);

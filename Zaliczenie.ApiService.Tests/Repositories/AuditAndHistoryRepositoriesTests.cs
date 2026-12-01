@@ -32,11 +32,8 @@ public class AuditAndHistoryRepositoriesTests(PostgresFixture postgres)
         Assert.Equal("media_file", entry.EntityType);
         Assert.Equal("15", entry.EntityId);
         Assert.Equal(staff.Id, entry.UserId);
-        Assert.Equal(
-            7,
-            JsonDocument.Parse(entry.Details!).RootElement.GetProperty("reportId").GetInt64()
-        );
-        Assert.NotEqual(default, entry.OccurredAt); // database default now()
+        Assert.Equal(7, JsonElement.Parse(entry.Details!).GetProperty("reportId").GetInt64());
+        Assert.NotEqual(default, entry.OccurredAt);
     }
 
     [Fact]

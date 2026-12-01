@@ -138,7 +138,7 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(AdminServiceResultStatus.Ok, status);
         var put = Assert.Single(keycloak.AdminCalls, r => r.Method == HttpMethod.Put);
         Assert.EndsWith("/users/kc-target", put.Path);
-        Assert.False(JsonDocument.Parse(put.Body).RootElement.GetProperty("enabled").GetBoolean());
+        Assert.False(JsonElement.Parse(put.Body).GetProperty("enabled").GetBoolean());
         Assert.Contains(
             keycloak.AdminCalls,
             r => r.Method == HttpMethod.Post && r.Path.EndsWith("/users/kc-target/logout")

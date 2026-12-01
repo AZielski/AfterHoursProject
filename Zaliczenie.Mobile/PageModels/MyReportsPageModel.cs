@@ -47,6 +47,8 @@ public partial class MyReportsPageModel(ReportsApiClient api) : ObservableObject
     }
 
     [RelayCommand]
-    private Task OpenAsync(ReportListItem report) =>
-        Shell.Current.GoToAsync($"report?id={report.Id}");
+    private static Task OpenAsync(ReportListItem report)
+    {
+        return Shell.Current.GoToAsync($"report?id={report.Id}");
+    }
 }

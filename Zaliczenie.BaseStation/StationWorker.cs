@@ -57,12 +57,15 @@ public sealed class StationWorker(
             delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
         }
 
-        logger.LogInformation(
-            "Stacja {Code} ({Name}) zarejestrowana w centrum: {Count} urządzeń",
-            station.Code,
-            station.Name,
-            drivers.Count
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Stacja {Code} ({Name}) zarejestrowana w centrum: {Count} urządzeń",
+                station.Code,
+                station.Name,
+                drivers.Count
+            );
+        }
     }
 
     private async Task TelemetryLoopAsync(ISensorDriver driver, CancellationToken ct)
