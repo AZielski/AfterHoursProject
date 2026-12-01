@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
@@ -11,6 +12,7 @@ namespace Zaliczenie.ApiService.Controllers;
 [Route("panel")]
 [Authorize(Policy = AuthPolicies.Panel)]
 [RequireActiveUser]
+[ApiVersion("1.0")]
 public sealed class ThreatsController(IThreatService service) : ControllerBase
 {
     [HttpGet("reports/{id:long}/classifications")]

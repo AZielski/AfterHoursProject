@@ -1,4 +1,6 @@
+using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
@@ -27,10 +29,76 @@ builder.AddAzureNpgsqlDbContext<AppDbContext>(
 builder.AddDroneAuth();
 
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
 builder.Services.AddControllers();
+
+builder
+    .Services.AddApiVersioning(options =>
+    {
+        options.AssumeDefaultVersionWhenUnspecified = true;
+        options.ReportApiVersions = true;
+        options.ApiVersionReader = ApiVersionReader.Combine(
+            new HeaderApiVersionReader("X-Api-Version"),
+            new QueryStringApiVersionReader("api-version")
+        );
+    })
+    .AddMvc()
+    .AddApiExplorer(options =>
+    {
+        options.GroupNameFormat = "'v'VVV";
+    });
+
+var authority =
+    builder.Configuration["Keycloak:Authority"]
+    ?? $"{(builder.Configuration["services:keycloak:https:0"] ?? builder.Configuration["services:keycloak:http:0"] ?? "http://localhost:8080").TrimEnd('/')}/realms/{builder.Configuration["Keycloak:Realm"] ?? "mobywatel-mock"}";
+
+builder.Services.AddOpenApi(
+    "v1",
+    options =>
+    {
+        options.AddDocumentTransformer(
+            (document, context, ct) =>
+            {
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??=
+                    new Dictionary<string, IOpenApiSecurityScheme>();
+
+                document.Components.SecuritySchemes["Keycloak"] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.OAuth2,
+                    Flows = new OpenApiOAuthFlows
+                    {
+                        AuthorizationCode = new OpenApiOAuthFlow
+                        {
+                            AuthorizationUrl = new Uri($"{authority}/protocol/openid-connect/auth"),
+                            TokenUrl = new Uri($"{authority}/protocol/openid-connect/token"),
+                            Scopes = new Dictionary<string, string>
+                            {
+                                ["openid"] = "OpenID",
+                                ["profile"] = "Profil użytkownika",
+                            },
+                        },
+                    },
+                };
+
+                document.Security ??= [];
+                document.Security.Add(
+                    new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("Keycloak", document)] =
+                        [
+                            "openid",
+                            "profile",
+                        ],
+                    }
+                );
+
+                return Task.CompletedTask;
+            }
+        );
+    }
+);
 
 builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireRole("operator"));
 
@@ -100,6 +168,14 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "Zaliczenie API v1");
+        options.OAuthClientId(builder.Configuration["Keycloak:SwaggerClientId"]);
+        options.OAuthUsePkce();
+        options.OAuthScopes("openid", "profile");
+        options.EnablePersistAuthorization();
+    });
 }
 
 app.MapControllers();
@@ -120,7 +196,7 @@ app.MapGet(
 app.MapDefaultEndpoints();
 app.MapHub<ReportsHub>(ReportsHubContract.Path);
 
-app.Run();
+await app.RunAsync();
 
 // Makes the top-level Program class public for WebApplicationFactory<Program> in integration tests.
 public partial class Program;

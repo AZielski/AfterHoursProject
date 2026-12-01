@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
@@ -8,6 +9,7 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Controllers;
 
 [ApiController]
+[ApiVersion("1.0")]
 [Route("panel/classifications")]
 [Authorize(Policy = AuthPolicies.Officer)]
 [RequireActiveUser]

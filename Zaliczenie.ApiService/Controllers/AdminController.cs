@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
@@ -10,6 +11,7 @@ namespace Zaliczenie.ApiService.Controllers;
 [Route("admin")]
 [Authorize(Policy = AuthPolicies.Admin)]
 [RequireActiveUser]
+[ApiVersion("1.0")]
 public sealed class AdminController(IAdminService service, ILogger<AdminController> logger)
     : ControllerBase
 {

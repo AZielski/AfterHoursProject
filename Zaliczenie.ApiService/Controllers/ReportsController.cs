@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
@@ -9,6 +10,7 @@ namespace Zaliczenie.ApiService.Controllers;
 [ApiController]
 [Route("reports")]
 [RequireActiveUser]
+[ApiVersion("1.0")]
 public class ReportsController(
     CurrentUserService currentUser,
     IReportService service,

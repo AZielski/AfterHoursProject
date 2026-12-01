@@ -38,6 +38,14 @@ var apiService = builder
     .WithReference(db)
     .WaitFor(db)
     .WithHttpHealthCheck("/health")
+    .WithUrlForEndpoint(
+        "https",
+        url =>
+        {
+            url.Url = "/swagger";
+            url.DisplayText = "Swagger UI";
+        }
+    )
     .WithEnvironment("Iot__MasterKey", iotMasterKey)
     .WithEnvironment("KeycloakAdmin__ClientSecret", kcAdminSecret);
 
@@ -83,4 +91,4 @@ builder
     .WithReference(apiService)
     .WaitFor(apiService);
 
-builder.Build().Run();
+await builder.Build().RunAsync();
