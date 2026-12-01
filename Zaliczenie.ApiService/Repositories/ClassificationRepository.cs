@@ -240,4 +240,17 @@ public class ClassificationRepository(AppDbContext ctx)
             ))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<bool> AnyAsync(long? reportId, long aiId, CancellationToken cancellationToken)
+    {
+        return await Table.AnyAsync(
+            c => c.Id == aiId && c.ReportId == reportId && c.Source == ClassificationSource.Ai,
+            cancellationToken
+        );
+    }
+
+    public async Task<List<Classification>> GetById(long id, CancellationToken cancellationToken)
+    {
+        return await Table.Where(c => c.Id == id).ToListAsync(cancellationToken);
+    }
 }

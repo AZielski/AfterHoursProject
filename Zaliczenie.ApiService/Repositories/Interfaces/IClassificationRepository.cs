@@ -31,4 +31,7 @@ public interface IClassificationRepository
         long trackId,
         CancellationToken cancellationToken
     );
+    Task<bool> AnyAsync(long? reportId, long aiId, CancellationToken cancellationToken);
+    Task Add(Classification classification, CancellationToken cancellationToken);
+    Task<List<Classification>> GetById(long id, CancellationToken cancellationToken);
 }

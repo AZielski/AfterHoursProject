@@ -151,4 +151,9 @@ public class ReportRepository(AppDbContext ctx) : RepositoryBase<Report>(ctx), I
 
         return [.. rows.Select(x => (x.FirstDecisionAt!.Value - x.ReceivedAt).TotalMinutes)];
     }
+
+    public async Task<bool> Any(long reportId, CancellationToken cancellationToken)
+    {
+        return await Table.AnyAsync(r => r.Id == reportId, cancellationToken);
+    }
 }

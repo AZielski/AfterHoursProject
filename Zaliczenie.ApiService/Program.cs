@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
-using Zaliczenie.ApiService.Endpoints;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Iot;
@@ -37,7 +36,6 @@ builder.Services.AddAuthorizationBuilder().AddPolicy("Operator", p => p.RequireR
 
 builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 builder.Services.AddSingleton<IThreatClassifier, HeuristicThreatClassifier>();
-builder.Services.AddScoped<ThreatAssessmentService>();
 builder.Services.AddSingleton<ClassificationQueue>();
 builder.Services.AddSingleton<IClassificationQueue>(sp =>
     sp.GetRequiredService<ClassificationQueue>()
@@ -65,6 +63,8 @@ builder.Services.AddTransient<IBaseStationsRepository, BaseStationRepository>();
 builder.Services.AddTransient<IDeviceHealthReportsRepository, DeviceHealthReportsRepository>();
 builder.Services.AddTransient<IIotDevicesRepository, IotDevicesRepository>();
 builder.Services.AddTransient<IIotService, IotService>();
+builder.Services.AddTransient<ITrackingService, TrackingService>();
+builder.Services.AddTransient<IThreatService, ThreatService>();
 
 builder.Services.Configure<KeycloakAdminOptions>(builder.Configuration.GetSection("KeycloakAdmin"));
 builder.Services.AddHttpClient("keycloak-admin");
@@ -76,7 +76,6 @@ app.Services.GetRequiredService<IotKeyProvider>();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapThreatEndpoints();
 
 using (var scope = app.Services.CreateScope())
 {

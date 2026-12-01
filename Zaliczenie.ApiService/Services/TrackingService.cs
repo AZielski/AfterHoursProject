@@ -5,17 +5,18 @@ using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
+using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Threats.Interfaces;
 using Zaliczenie.Contracts;
 
-namespace Zaliczenie.ApiService.Iot;
+namespace Zaliczenie.ApiService.Services;
 
 public class TrackingService(
     AppDbContext db,
     IClassificationQueue classificationQueue,
     IHubContext<ReportsHub, IReportsHubClient> hub,
     ILogger<TrackingService> logger
-)
+) : ITrackingService
 {
     private static readonly TimeSpan AssociationWindow = TimeSpan.FromSeconds(10);
     private const double GateM = 300;

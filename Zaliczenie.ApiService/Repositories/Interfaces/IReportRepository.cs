@@ -26,4 +26,5 @@ public interface IReportRepository
     );
     Task<IEnumerable<ByStatusReportsDto>> GetByStatus(CancellationToken cancellationToken);
     Task<List<double>> GetDecisionTimeInMinutes(DateTime from, CancellationToken cancellationToken);
+    Task<bool> Any(long reportId, CancellationToken cancellationToken);
 }

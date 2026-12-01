@@ -16,6 +16,11 @@ public class TrackedObjectRepository(AppDbContext ctx)
         return await Table.CountAsync(t => t.Status != TrackedObjectStatus.Lost, cancellationToken);
     }
 
+    public async Task<TrackedObject> GetById(long trackId, CancellationToken cancellationToken)
+    {
+        return await Table.Where(x => x.Id == trackId).SingleAsync(cancellationToken);
+    }
+
     public async Task<List<TrackDto>> GetRecentlySeen(
         DateTime since,
         CancellationToken cancellationToken
