@@ -18,13 +18,18 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
     : ControllerBase
 {
     [HttpGet("users")]
-    [ProducesResponseType(typeof(List<AdminUserDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType((int)HttpStatusCode.NotFound, Description = "No users were found")]
     [ProducesResponseType(
+        typeof(List<AdminUserDto>),
+        (int)HttpStatusCode.OK,
+        Description = "Users matching the filters (an empty list when none match)."
+    )]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
-        Description = "Something went wrong with processing request."
+        Description = "Something went wrong with processing request (e.g. Keycloak unavailable)."
     )]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden, Description = "Admin role required.")]
     public async Task<ActionResult<List<AdminUserDto>>> GetUserList(
         [FromQuery] string? search,
         [FromQuery] string? role,
@@ -33,14 +38,7 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
     {
         try
         {
-            var result = await service.GetUsersList(search, role, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound();
-            }
-
-            return Ok(result);
+            return Ok(await service.GetUsersList(search, role, cancellationToken));
         }
         catch (Exception ex)
         {
@@ -51,16 +49,28 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
 
     [HttpPut("users/{id:guid}/roles")]
     [ProducesResponseType((int)HttpStatusCode.NoContent, Description = "Everything went OK.")]
-    [ProducesResponseType((int)HttpStatusCode.NotFound, Description = "User does not exists.")]
     [ProducesResponseType(
-        (int)HttpStatusCode.Conflict,
-        Description = "You cannot demote yourself."
+        typeof(string),
+        (int)HttpStatusCode.NotFound,
+        Description = "User does not exist."
     )]
     [ProducesResponseType(
+        typeof(string),
+        (int)HttpStatusCode.Conflict,
+        Description = "You cannot remove Admin rights from yourself."
+    )]
+    [ProducesResponseType(
+        typeof(string),
+        (int)HttpStatusCode.BadRequest,
+        Description = "Role was not recognized."
+    )]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
-        Description = "Unhandled error occured"
+        Description = "Unhandled error occurred."
     )]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden, Description = "Admin role required.")]
     public async Task<IActionResult> SetRoles(
         Guid id,
         [FromBody] SetRolesRequest rolesRequest,
@@ -73,34 +83,43 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
 
             return reason switch
             {
-                AdminServiceResultStatus.Conflict => Conflict("You cannot demote yourself."),
-                AdminServiceResultStatus.NotFound => NotFound(
-                    "User you want to assign role does not exists."
+                AdminServiceResultStatus.Conflict => Conflict(
+                    "You cannot remove Admin rights from yourself."
                 ),
+                AdminServiceResultStatus.NotFound => NotFound(
+                    "User you want to assign roles to does not exist."
+                ),
+                AdminServiceResultStatus.BadRequest => BadRequest("Role was not recognized."),
                 AdminServiceResultStatus.Ok => NoContent(),
-                _ => Problem("Unhandled error occured"),
+                _ => Problem("Unhandled error occurred."),
             };
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Could not process request {ErrorMessage}", ex.Message);
-            return Problem("Unhandled error occured");
+            return Problem("Unhandled error occurred.");
         }
     }
 
     [HttpPut("users/{id:guid}/active")]
     [ProducesResponseType((int)HttpStatusCode.NoContent, Description = "Everything went OK.")]
-    [ProducesResponseType((int)HttpStatusCode.NotFound, Description = "User does not exists.")]
     [ProducesResponseType(
-        (int)HttpStatusCode.Conflict,
-        Description = "You cannot demote yourself."
+        typeof(string),
+        (int)HttpStatusCode.NotFound,
+        Description = "User does not exist."
     )]
-    [ProducesResponseType((int)HttpStatusCode.BadRequest, Description = "Role was not recognized.")]
     [ProducesResponseType(
+        typeof(string),
+        (int)HttpStatusCode.Conflict,
+        Description = "You cannot block yourself."
+    )]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
-        Description = "Unhandled error occured"
+        Description = "Unhandled error occurred."
     )]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden, Description = "Admin role required.")]
     public async Task<IActionResult> SetActive(
         Guid id,
         [FromBody] SetActiveRequest activeRequest,
@@ -113,12 +132,9 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
 
             return reason switch
             {
-                AdminServiceResultStatus.Conflict => Conflict(
-                    "You cannot remove rights from yourself."
-                ),
+                AdminServiceResultStatus.Conflict => Conflict("You cannot block yourself."),
                 AdminServiceResultStatus.NotFound => NotFound("User not found"),
                 AdminServiceResultStatus.Ok => NoContent(),
-                AdminServiceResultStatus.BadRequest => BadRequest("Role was not recognized."),
                 _ => Problem(),
             };
         }

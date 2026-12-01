@@ -55,4 +55,13 @@ public class ReportEndpointsTests(ApiFactory api)
 
         Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
     }
+
+    [Fact]
+    public async Task Mine_ResidentWithoutReports_Returns200WithEmptyList()
+    {
+        var response = await api.NewResident().GetAsync("/reports/mine");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty((await response.Content.ReadFromJsonAsync<List<ReportSummaryDto>>())!);
+    }
 }

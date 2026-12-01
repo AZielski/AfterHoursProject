@@ -139,7 +139,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             .TryCreateReport("{ nie json", File(), Resident(), default);
 
         Assert.Null(data);
-        Assert.NotNull(reason);
+        Assert.Equal(ReportServiceResultStatus.IncorrectMetadataFormat, reason);
         await reports.DidNotReceiveWithAnyArgs().Add(default!);
     }
 
@@ -155,7 +155,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             );
 
         Assert.Null(data);
-        Assert.Contains("capturedAtUtc", reason);
+        Assert.Equal(ReportServiceResultStatus.IncorrectMetadataFormat, reason);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             );
 
         Assert.Null(data);
-        Assert.Contains("capturedAtUtc", reason);
+        Assert.Equal(ReportServiceResultStatus.IncorrectMetadataFormat, reason);
     }
 
     [Fact]
@@ -185,8 +185,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             );
 
         Assert.Null(data);
-        Assert.Contains("description", reason);
-        Assert.Contains("mediaSha256", reason);
+        Assert.Equal(ReportServiceResultStatus.IncorrectMetadataFormat, reason);
     }
 
     [Fact]
@@ -196,7 +195,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             .TryCreateReport(Metadata(), File([]), Resident(), default);
 
         Assert.Null(data);
-        Assert.NotNull(reason);
+        Assert.Equal(ReportServiceResultStatus.FileIsEmpty, reason);
         await storage.DidNotReceiveWithAnyArgs().SaveAsync(default!, default!, default);
     }
 
@@ -207,7 +206,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             .TryCreateReport(Metadata(), File(contentType: "application/pdf"), Resident(), default);
 
         Assert.Null(data);
-        Assert.Contains("application/pdf", reason);
+        Assert.Equal(ReportServiceResultStatus.UnhandledFileFormat, reason);
     }
 
     [Fact]
@@ -217,7 +216,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
             .TryCreateReport(Metadata(sha: new string('0', 64)), File(), Resident(), default);
 
         Assert.Null(data);
-        Assert.NotNull(reason);
+        Assert.Equal(ReportServiceResultStatus.ControlSumDoesNotMatch, reason);
         await storage.Received(1).DeleteAsync("local://photo.png", Arg.Any<CancellationToken>());
         await reports.DidNotReceiveWithAnyArgs().Add(default!);
     }
@@ -236,7 +235,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var (data, reason) = await Service()
             .TryCreateReport(Metadata(), File(), Resident(), default);
 
-        Assert.Null(reason);
+        Assert.Equal(ReportServiceResultStatus.OK, reason);
         Assert.Equal(42, data!.Id);
         Assert.True(data.AlreadyExisted);
         await storage.DidNotReceiveWithAnyArgs().SaveAsync(default!, default!, default);
@@ -257,7 +256,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.Null(reason);
+        Assert.Equal(ReportServiceResultStatus.OK, reason);
         Assert.False(data!.AlreadyExisted);
         Assert.Equal(nameof(ReportStatus.New), data.Status);
 
@@ -309,7 +308,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.NotNull(error);
+        Assert.Equal(ReportServiceResultStatus.UknownStatus, error);
         await reports.DidNotReceiveWithAnyArgs().GetById(default, default);
     }
 
@@ -324,7 +323,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.NotNull(error);
+        Assert.Equal(ReportServiceResultStatus.NotFound, error);
     }
 
     [Fact]
@@ -342,7 +341,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.Contains("UnderReview", error);
+        Assert.Equal(ReportServiceResultStatus.ChangedInMeantime, error);
         await history.DidNotReceiveWithAnyArgs().Add(default!, default);
     }
 
@@ -356,7 +355,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var error = await Service()
             .ChangeStatus(1, Change(ReportStatus.New, ReportStatus.Closed), Operator(), default);
 
-        Assert.Contains("Niedozwolona", error);
+        Assert.Equal(ReportServiceResultStatus.CannotTransition, error);
     }
 
     [Theory]
@@ -376,7 +375,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.NotNull(error);
+        Assert.Equal(ReportServiceResultStatus.RequiredDescription, error);
         await history.DidNotReceiveWithAnyArgs().Add(default!, default);
     }
 
@@ -395,7 +394,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.Null(error);
+        Assert.Equal(ReportServiceResultStatus.OK, error);
     }
 
     [Fact]
@@ -413,7 +412,7 @@ public class ReportServiceTests(PostgresFixture postgres) : IAsyncLifetime
                 default
             );
 
-        Assert.Null(error);
+        Assert.Equal(ReportServiceResultStatus.OK, error);
         Assert.Equal(ReportStatus.Confirmed, report.Status);
 
         var me = await currentUser.GetOrCreateAsync();

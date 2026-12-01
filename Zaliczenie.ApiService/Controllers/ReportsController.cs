@@ -20,7 +20,7 @@ public class ReportsController(
 ) : ControllerBase
 {
     private const long MaxUploadBytes = 40L * 1024 * 1024;
-    private const string UnhandledException = "Unhandled exception occured";
+    private const string UnhandledException = "Unhandled exception occurred.";
     private const string ExceptionMessage =
         "Something went wrong during request processing with message {ExceptionMessage}";
 
@@ -28,11 +28,14 @@ public class ReportsController(
     [Authorize(Policy = AuthPolicies.Resident)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxUploadBytes)]
+    [ProducesResponseType(typeof(CreateReportResponse), (int)HttpStatusCode.Created)]
     [ProducesResponseType(typeof(CreateReportResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.UnsupportedMediaType)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType((int)HttpStatusCode.RequestEntityTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.UnsupportedMediaType)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<CreateReportResponse>> Create(
         [FromForm] string metadata,
         IFormFile file,
@@ -46,18 +49,24 @@ public class ReportsController(
 
             return reason switch
             {
-                ReportServiceResultStatus.OK => Ok(data),
+                // New report: 201 + Location. Repeated submission (same ClientReportId): 200.
+                ReportServiceResultStatus.OK when data!.AlreadyExisted => Ok(data),
+                ReportServiceResultStatus.OK => CreatedAtAction(
+                    nameof(GetDetails),
+                    new { id = data.Id },
+                    data
+                ),
                 ReportServiceResultStatus.IncorrectMetadataFormat => BadRequest(
-                    "Incorrect metadata format"
+                    "Incorrect metadata format."
                 ),
                 ReportServiceResultStatus.NoMetadata => BadRequest("No metadata."),
-                ReportServiceResultStatus.FileIsEmpty => BadRequest("File is empty"),
+                ReportServiceResultStatus.FileIsEmpty => BadRequest("File is empty."),
                 ReportServiceResultStatus.UnhandledFileFormat => Problem(
                     detail: "Unhandled file format.",
                     statusCode: (int)HttpStatusCode.UnsupportedMediaType
                 ),
                 ReportServiceResultStatus.ControlSumDoesNotMatch => BadRequest(
-                    "File does not match it's controll sum."
+                    "File does not match its checksum."
                 ),
                 _ => Problem(UnhandledException),
             };
@@ -69,26 +78,20 @@ public class ReportsController(
         }
     }
 
+    // A resident without reports gets an empty list, not 404 (the mobile app reads the body as a list).
     [HttpGet("mine")]
     [Authorize(Policy = AuthPolicies.Resident)]
     [ProducesResponseType(typeof(List<ReportSummaryDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<ReportSummaryDto>>> GetMine(
         CancellationToken cancellationToken
     )
     {
         try
         {
-            var result = await service.GetMine(currentUser, cancellationToken);
-
-            if (!result.Any())
-            {
-                return NotFound("Reports for you were not found. You probebly have none.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetMine(currentUser, cancellationToken));
         }
         catch (Exception ex)
         {
@@ -102,7 +105,8 @@ public class ReportsController(
     [ProducesResponseType(typeof(ReportDetailsDto), (int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<ReportDetailsDto>> GetDetails(
         long id,
         CancellationToken cancellationToken
@@ -114,7 +118,7 @@ public class ReportsController(
 
             if (result is null)
             {
-                return NotFound("Reports for you were not found. You probebly have none.");
+                return NotFound($"Report {id} was not found.");
             }
 
             return Ok(result);
@@ -126,12 +130,21 @@ public class ReportsController(
         }
     }
 
+    // The body is the raw file (photo or video), so Stream gives a binary schema in OpenAPI.
     [HttpGet("{id:long}/media/{mediaId:long}")]
     [Authorize]
-    [ProducesResponseType(typeof(FileStreamResult), (int)HttpStatusCode.OK)]
+    [ProducesResponseType(
+        typeof(Stream),
+        (int)HttpStatusCode.OK,
+        "image/jpeg",
+        "image/png",
+        "video/mp4",
+        "video/3gpp",
+        "video/quicktime"
+    )]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetMedia(
         long id,
         long mediaId,
@@ -144,7 +157,7 @@ public class ReportsController(
 
             if (result is null)
             {
-                return NotFound("Media were not found for given identificator.");
+                return NotFound("Media were not found for given identifier.");
             }
 
             return File(result.Value.stream, result.Value.mimeType, true);

@@ -20,11 +20,16 @@ public sealed class PanelClassificationsController(
     ILogger<PanelClassificationsController> logger
 ) : ControllerBase
 {
+    private const string UnhandledException = "Unhandled exception occurred.";
+    private const string ExceptionMessage =
+        "Something went wrong during request processing with message {ExceptionMessage}";
+
+    // An empty queue is 200 with an empty list.
     [HttpGet]
     [ProducesResponseType(typeof(List<ClassificationQueueItemDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<ClassificationQueueItemDto>>> GetQueue(
         [FromQuery] string state = "pending",
         [FromQuery] string? source = null,
@@ -33,24 +38,13 @@ public sealed class PanelClassificationsController(
     {
         try
         {
-            var result = await service.GetQueue(state, source, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound($"Queue for state: {state} and source: {source} not found.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetQueue(state, source, cancellationToken));
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Something went wrong during request processing with message {ExceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
-        return Problem("Unhandled exception occured.");
+        return Problem(UnhandledException);
     }
 
     [HttpPost("{id:long}/review")]
@@ -59,7 +53,8 @@ public sealed class PanelClassificationsController(
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> Review(
         long id,
         OfficerReviewRequest request,
@@ -73,20 +68,16 @@ public sealed class PanelClassificationsController(
             return outcome switch
             {
                 ReviewOutcome.Reviewed => NoContent(),
-                ReviewOutcome.NotFound => NotFound("Not found"),
-                ReviewOutcome.Invalid => BadRequest("One or more validation error occured."),
+                ReviewOutcome.NotFound => NotFound("Classification not found."),
+                ReviewOutcome.Invalid => BadRequest("One or more validation errors occurred."),
                 ReviewOutcome.AlreadyReviewed => Conflict("Already reviewed."),
-                _ => Problem("Unhandled exception occured."),
+                _ => Problem(UnhandledException),
             };
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Something went wrong during request processing with message {ExceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
-        return Problem("Unhandled exception occured.");
+        return Problem(UnhandledException);
     }
 }

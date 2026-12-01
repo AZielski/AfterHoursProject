@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
 using Zaliczenie.ApiService.Data.Entities;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Repositories;
 using Zaliczenie.ApiService.Services;
 using Zaliczenie.ApiService.Tests.TestInfrastructure;
@@ -105,10 +106,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TrySetUserActive_UnknownUser_FailsWithoutCallingKeycloak()
     {
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserActive(Guid.NewGuid(), new SetActiveRequest(false, null), default);
 
-        Assert.False(ok);
+        Assert.Equal(AdminServiceResultStatus.NotFound, status);
         Assert.Empty(keycloak.AdminCalls);
     }
 
@@ -117,11 +118,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var me = await admin.GetOrCreateAsync();
 
-        var (ok, reason) = await Service()
+        var status = await Service()
             .TrySetUserActive(me.Id, new SetActiveRequest(false, "test"), default);
 
-        Assert.False(ok);
-        Assert.Contains("yourself", reason);
+        Assert.Equal(AdminServiceResultStatus.Conflict, status);
         Assert.Empty(keycloak.AdminCalls);
     }
 
@@ -130,10 +130,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var target = await UserInDbAsync("kc-target", "Jan");
 
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserActive(target.Id, new SetActiveRequest(false, "Spam"), default);
 
-        Assert.True(ok);
+        Assert.Equal(AdminServiceResultStatus.Ok, status);
         var put = Assert.Single(keycloak.AdminCalls, r => r.Method == HttpMethod.Put);
         Assert.EndsWith("/users/kc-target", put.Path);
         Assert.False(JsonDocument.Parse(put.Body).RootElement.GetProperty("enabled").GetBoolean());
@@ -155,10 +155,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var target = await UserInDbAsync("kc-target", "Jan");
 
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserActive(target.Id, new SetActiveRequest(true, null), default);
 
-        Assert.True(ok);
+        Assert.Equal(AdminServiceResultStatus.Ok, status);
         Assert.DoesNotContain(keycloak.AdminCalls, r => r.Path.EndsWith("/logout"));
         await using var check = database.NewContext();
         Assert.Equal("unblock_user", (await check.AuditLog.SingleAsync()).Action);
@@ -171,10 +171,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var target = await UserInDbAsync("kc-target", "Jan");
 
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserRole(target.Id, new SetRolesRequest([role]), default);
 
-        Assert.False(ok);
+        Assert.Equal(AdminServiceResultStatus.BadRequest, status);
         Assert.Empty(keycloak.AdminCalls);
     }
 
@@ -183,11 +183,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var me = await admin.GetOrCreateAsync();
 
-        var (ok, reason) = await Service()
+        var status = await Service()
             .TrySetUserRole(me.Id, new SetRolesRequest(["operator"]), default);
 
-        Assert.False(ok);
-        Assert.Contains("Admin", reason);
+        Assert.Equal(AdminServiceResultStatus.Conflict, status);
         Assert.Empty(keycloak.AdminCalls);
     }
 
@@ -197,10 +196,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var target = await UserInDbAsync("kc-target", "Jan");
         keycloak.UserRoles["kc-target"] = ["operator", "offline_access"];
 
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserRole(target.Id, new SetRolesRequest(["officer", "officer"]), default);
 
-        Assert.True(ok);
+        Assert.Equal(AdminServiceResultStatus.Ok, status);
         var added = Assert.Single(
             keycloak.AdminCalls,
             r => r.Method == HttpMethod.Post && r.Path.EndsWith("/role-mappings/realm")
@@ -221,10 +220,10 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var target = await UserInDbAsync("kc-target", "Jan");
         keycloak.UserRoles["kc-target"] = ["operator"];
 
-        var (ok, _) = await Service()
+        var status = await Service()
             .TrySetUserRole(target.Id, new SetRolesRequest(["operator"]), default);
 
-        Assert.True(ok);
+        Assert.Equal(AdminServiceResultStatus.Ok, status);
         Assert.DoesNotContain(
             keycloak.AdminCalls,
             r => r.Method == HttpMethod.Post || r.Method == HttpMethod.Delete

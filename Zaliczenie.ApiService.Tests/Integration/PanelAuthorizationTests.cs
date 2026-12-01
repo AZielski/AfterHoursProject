@@ -32,7 +32,7 @@ public class PanelAuthorizationTests(ApiFactory api)
         var resident = api.NewResident();
         var report = await resident.CreateReportAsync();
 
-        await api.NewOperator()
+        var first = await api.NewOperator()
             .PostAsJsonAsync(
                 $"/panel/reports/{report.Id}/status",
                 new ChangeReportStatusRequest(
@@ -41,6 +41,7 @@ public class PanelAuthorizationTests(ApiFactory api)
                     Comment: null
                 )
             );
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
 
         var response = await api.NewOperator()
             .PostAsJsonAsync(

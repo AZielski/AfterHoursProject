@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -19,11 +20,15 @@ public sealed class PanelReportsController(
     ILogger<PanelReportsController> logger
 ) : ControllerBase
 {
+    private const string UnhandledException = "Unhandled exception occurred.";
+    private const string ExceptionMessage =
+        "Something went wrong during request processing with message {ExceptionMessage}";
+
     [HttpGet]
     [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<ActionResult<List<PanelReportDto>>> GetAll(
         [FromQuery] int? take,
         CancellationToken cancellationToken
@@ -31,36 +36,25 @@ public sealed class PanelReportsController(
     {
         try
         {
-            var result = await service.GetPanelReport(
-                Math.Clamp(take ?? 100, 1, 500),
-                cancellationToken
+            return Ok(
+                await service.GetPanelReport(Math.Clamp(take ?? 100, 1, 500), cancellationToken)
             );
-
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Something went wrong during request processing with message {ExceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
-        return Problem("Unhandled exception occured.");
+        return Problem(UnhandledException);
     }
 
     [HttpPost("{id:long}/status")]
-    [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
+    [ProducesResponseType((int)HttpStatusCode.OK)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> ChangeStatus(
         long id,
         ChangeReportStatusRequest request,
@@ -73,29 +67,25 @@ public sealed class PanelReportsController(
 
             return result switch
             {
-                Enums.ReportServiceResultStatus.NotFound => NotFound("Report not found."),
-                Enums.ReportServiceResultStatus.UknownStatus => BadRequest("Uknown status"),
-                Enums.ReportServiceResultStatus.ChangedInMeantime => Conflict(
+                ReportServiceResultStatus.OK => Ok(),
+                ReportServiceResultStatus.NotFound => NotFound("Report not found."),
+                ReportServiceResultStatus.UknownStatus => BadRequest("Unknown status."),
+                ReportServiceResultStatus.ChangedInMeantime => Conflict(
                     "Status changed while processing request."
                 ),
-                Enums.ReportServiceResultStatus.CannotTransition => BadRequest(
+                ReportServiceResultStatus.CannotTransition => BadRequest(
                     "Cannot transition to given state."
                 ),
-                Enums.ReportServiceResultStatus.RequiredDescription => BadRequest(
-                    "Require description."
+                ReportServiceResultStatus.RequiredDescription => BadRequest(
+                    "This decision requires a comment."
                 ),
-                Enums.ReportServiceResultStatus.OK => throw new NotImplementedException(),
-                _ => Problem("Unhandled exception occured."),
+                _ => Problem(UnhandledException),
             };
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Something went wrong during request processing with message {ExceptionMessage}",
-                ex.Message
-            );
+            logger.LogError(ex, ExceptionMessage, ex.Message);
         }
-        return Problem("Unhandled exception occured.");
+        return Problem(UnhandledException);
     }
 }

@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -15,13 +16,14 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
 {
     private const string ExceptionMessage =
         "Could not process request {RequestName} exception: {ExceptionMessage}";
+    private const string UnhandledException = "Unhandled exception occurred.";
 
     [AllowAnonymous]
     [HttpPost("/iot/messages")]
     [ProducesResponseType((int)HttpStatusCode.NoContent)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> Receive(
         [FromBody] EncryptedEnvelope data,
         CancellationToken cancellationToken
@@ -29,41 +31,42 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     {
         try
         {
-            var error = await service.TryReceive(data, cancellationToken);
+            var status = await service.TryReceive(data, cancellationToken);
 
-            return error switch
+            return status switch
             {
-                Enums.IotServiceResultStatus.BadRequest => BadRequest(
-                    "Station code does not match."
+                IotServiceResultStatus.Ok => NoContent(),
+                // Returned for a station code that differs from the sender and for an
+                // unregistered device, so the message covers both.
+                IotServiceResultStatus.BadRequest => BadRequest(
+                    "Unknown sender: the station code does not match or the device is not registered."
                 ),
-                Enums.IotServiceResultStatus.Conflict => Conflict("Repeated message."),
-                Enums.IotServiceResultStatus.Ok => NoContent(),
-                Enums.IotServiceResultStatus.NotCorrectFormat => BadRequest(
+                IotServiceResultStatus.Conflict => Conflict("Repeated message."),
+                IotServiceResultStatus.NotCorrectFormat => BadRequest(
                     "Incorrect format of message."
                 ),
-                Enums.IotServiceResultStatus.CannotDecipher => BadRequest(
-                    "Cannot decipher message."
+                IotServiceResultStatus.CannotDecipher => BadRequest("Cannot decipher message."),
+                IotServiceResultStatus.UknownMessageType => BadRequest("Unknown message type."),
+                IotServiceResultStatus.BadTime => BadRequest(
+                    "Message timestamp is outside the allowed window (±2 min)."
                 ),
-                Enums.IotServiceResultStatus.UknownMessageType => BadRequest(
-                    "Uknown message type."
-                ),
-                Enums.IotServiceResultStatus.BadTime => BadRequest(),
-                _ => Problem("Unhadled exception occured."),
+                _ => Problem(UnhandledException),
             };
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(Receive), ex.Message);
-            return Problem("Unhadled exception occured.");
+            return Problem(UnhandledException);
         }
     }
 
+    // An unknown device has no reports: 200 with an empty list.
     [HttpGet("/panel/iot/devices/{id:int}/health")]
     [Authorize(AuthPolicies.Panel)]
     [ProducesResponseType(typeof(List<DeviceHealthDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> ShowHealth(
         [FromQuery] int? take,
         int id,
@@ -72,54 +75,40 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     {
         try
         {
-            var result = await service.GetHealth(id, take, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound($"Health params not available for {id}");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetHealth(id, take, cancellationToken));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(ShowHealth), ex.Message);
-            return Problem("Unhadled exception occured");
+            return Problem(UnhandledException);
         }
     }
 
     [HttpGet("/panel/iot/stations")]
     [Authorize(AuthPolicies.Panel)]
     [ProducesResponseType(typeof(List<StationDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetStations(CancellationToken cancellationToken)
     {
         try
         {
-            var result = await service.GetStations(cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("Stations not found.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetStations(cancellationToken));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(GetStations), ex.Message);
-            return Problem("Unhandled exception occured.");
+            return Problem(UnhandledException);
         }
     }
 
     [HttpGet("/panel/iot/tracks")]
     [Authorize(AuthPolicies.Panel)]
     [ProducesResponseType(typeof(List<TrackDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetTracks(
         [FromQuery] int? minutes,
         CancellationToken cancellationToken
@@ -127,28 +116,21 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     {
         try
         {
-            var result = await service.GetTracks(minutes ?? 30, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("Tracks not found.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetTracks(minutes ?? 30, cancellationToken));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(GetTracks), ex.Message);
-            return Problem("Unhandled exception occured.");
+            return Problem(UnhandledException);
         }
     }
 
     [HttpGet("/panel/iot/tracks/{id:long}/classifications")]
     [Authorize(AuthPolicies.Panel)]
     [ProducesResponseType(typeof(List<ClassificationDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetTracksClassifications(
         long id,
         CancellationToken cancellationToken
@@ -156,45 +138,31 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     {
         try
         {
-            var result = await service.GetTracksClassifications(id, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("Tracks classification not found.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetTracksClassifications(id, cancellationToken));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(GetTracksClassifications), ex.Message);
-            return Problem();
+            return Problem(UnhandledException);
         }
     }
 
     [HttpGet("/panel/iot/devices")]
     [Authorize(AuthPolicies.Panel)]
-    [ProducesResponseType(typeof(List<StationDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType(typeof(List<IotDeviceDto>), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
     public async Task<IActionResult> GetDevices(CancellationToken cancellationToken)
     {
         try
         {
-            var result = await service.GetDevices(cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("Devices not found.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetDevices(cancellationToken));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, ExceptionMessage, nameof(GetDevices), ex.Message);
-            return Problem("Unhandled exception occured.");
+            return Problem(UnhandledException);
         }
     }
 }

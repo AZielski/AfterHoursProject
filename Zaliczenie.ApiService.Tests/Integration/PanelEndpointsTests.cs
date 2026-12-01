@@ -111,6 +111,24 @@ public class PanelEndpointsTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task EmptyLists_Return200NotFound404()
+    {
+        // The panel treats any non-success status as an error, so "nothing yet" must be 200 + [].
+        var operatorClient = api.NewOperator();
+
+        var classifications = await operatorClient.GetAsync(
+            "/panel/reports/999999999/classifications"
+        );
+        var trackClassifications = await operatorClient.GetAsync(
+            "/panel/iot/tracks/999999999/classifications"
+        );
+
+        Assert.Equal(HttpStatusCode.OK, classifications.StatusCode);
+        Assert.Empty((await classifications.Content.ReadFromJsonAsync<List<ClassificationDto>>())!);
+        Assert.Equal(HttpStatusCode.OK, trackClassifications.StatusCode);
+    }
+
+    [Fact]
     public async Task Alerts_UnknownId_ReturnNotFound()
     {
         Assert.Equal(
@@ -217,7 +235,7 @@ public class PanelEndpointsTests(ApiFactory api)
     // ---------- Admin ----------
 
     [Fact]
-    public async Task Admin_UnknownUser_ReturnsBadRequest()
+    public async Task Admin_UnknownUser_ReturnsNotFound_UnknownRole_BadRequest()
     {
         var admin = api.ClientAs($"admin-{Guid.NewGuid():N}", "admin");
         var unknown = Guid.NewGuid();
@@ -235,8 +253,9 @@ public class PanelEndpointsTests(ApiFactory api)
             new SetRolesRequest(["superuser"])
         );
 
-        Assert.Equal(HttpStatusCode.BadRequest, active.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, roles.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, active.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, roles.StatusCode);
+        // An unknown role is rejected before the user is looked up.
         Assert.Equal(HttpStatusCode.BadRequest, badRole.StatusCode);
     }
 

@@ -13,31 +13,24 @@ namespace Zaliczenie.ApiService.Controllers;
 [Authorize(Policy = AuthPolicies.Panel)]
 [RequireActiveUser]
 [ApiVersion("1.0")]
-public sealed class PanelDasboardController(
+public sealed class PanelDashboardController(
     IDashboardService service,
-    ILogger<PanelDasboardController> logger
+    ILogger<PanelDashboardController> logger
 ) : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType(typeof(List<PanelReportDto>), (int)HttpStatusCode.OK)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.NotFound)]
+    [ProducesResponseType(typeof(DashboardStatsDto), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
-    [ProducesResponseType(typeof(string), (int)HttpStatusCode.InternalServerError)]
-    public async Task<ActionResult<List<PanelReportDto>>> GetAll(
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]
+    public async Task<ActionResult<DashboardStatsDto>> GetAll(
         CancellationToken cancellationToken,
         [FromQuery] int hours = 24
     )
     {
         try
         {
-            var result = await service.GetStats(hours, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
+            return Ok(await service.GetStats(hours, cancellationToken));
         }
         catch (Exception ex)
         {
@@ -47,6 +40,6 @@ public sealed class PanelDasboardController(
                 ex.Message
             );
         }
-        return Problem("Unhandled exception occured.");
+        return Problem("Unhandled exception occurred.");
     }
 }

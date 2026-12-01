@@ -99,7 +99,7 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
     [Fact]
     public async Task Review_UnknownId_ReturnsNotFound()
     {
-        var (outcome, _) = await Service(db)
+        var outcome = await Service(db)
             .Review(12345, Keep(2), TestCurrentUser.Create(db, roles: "officer"), default);
 
         Assert.Equal(ReviewOutcome.NotFound, outcome);
@@ -111,7 +111,7 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
         var ai = await db.AiClassificationAsync(await db.ReportAsync(await db.UserAsync()));
         var review = await db.OfficerReviewAsync(ai, await db.UserAsync(), level: 2);
 
-        var (outcome, _) = await Service(db)
+        var outcome = await Service(db)
             .Review(review.Id, Keep(2), TestCurrentUser.Create(db, roles: "officer"), default);
 
         Assert.Equal(ReviewOutcome.NotFound, outcome);
@@ -131,7 +131,7 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
             level: 3
         );
 
-        var (outcome, error) = await Service(db)
+        var outcome = await Service(db)
             .Review(
                 ai.Id,
                 new OfficerReviewRequest(level, justification),
@@ -140,7 +140,6 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
             );
 
         Assert.Equal(ReviewOutcome.Invalid, outcome);
-        Assert.NotNull(error);
         await using var check = database.NewContext();
         Assert.False(
             await check.Classifications.AnyAsync(c => c.Source == ClassificationSource.Officer)
@@ -156,7 +155,7 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
         );
         var currentUser = TestCurrentUser.Create(db, name: "Piotr Oficer", roles: "officer");
 
-        var (outcome, _) = await Service(db).Review(ai.Id, Keep(2), currentUser, default);
+        var outcome = await Service(db).Review(ai.Id, Keep(2), currentUser, default);
 
         Assert.Equal(ReviewOutcome.Reviewed, outcome);
         var me = await currentUser.GetOrCreateAsync();
@@ -187,7 +186,7 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
             .Review(ai.Id, Keep(2), TestCurrentUser.Create(db, roles: "officer"), default);
 
         await using var otherOfficerContext = database.NewContext();
-        var (outcome, error) = await Service(otherOfficerContext)
+        var outcome = await Service(otherOfficerContext)
             .Review(
                 ai.Id,
                 Change(0),
@@ -196,7 +195,6 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
             );
 
         Assert.Equal(ReviewOutcome.AlreadyReviewed, outcome);
-        Assert.Contains("innego oficera", error);
         await using var check = database.NewContext();
         Assert.Equal(1, await check.Classifications.CountAsync(c => c.BasedOnAiId == ai.Id));
     }

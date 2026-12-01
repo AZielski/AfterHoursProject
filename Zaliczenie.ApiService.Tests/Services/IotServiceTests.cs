@@ -102,7 +102,8 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         new(DateTime.UtcNow, status, true, 23.5, 15, null, null);
 
     private async Task RegisterAsync(IotService service) =>
-        Assert.Null(
+        Assert.Equal(
+            IotServiceResultStatus.Ok,
             await service.TryReceive(
                 Seal(Registration(), Station, IotMessageTypes.Register),
                 default
@@ -114,10 +115,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_Registration_CreatesStationWithDevices()
     {
-        var error = await Service()
+        var status = await Service()
             .TryReceive(Seal(Registration(), Station, IotMessageTypes.Register), default);
 
-        Assert.Null(error);
+        Assert.Equal(IotServiceResultStatus.Ok, status);
         await using var check = database.NewContext();
         var station = await check.BaseStations.Include(s => s.Devices).SingleAsync();
         Assert.Equal(Station, station.Code);
@@ -129,10 +130,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_RegistrationForAnotherStationCode_IsRejected()
     {
-        var error = await Service()
+        var status = await Service()
             .TryReceive(Seal(Registration("bs-other"), Station, IotMessageTypes.Register), default);
 
-        Assert.Contains("nadawcą", error);
+        Assert.Equal(IotServiceResultStatus.BadRequest, status);
         await using var check = database.NewContext();
         Assert.False(await check.BaseStations.AnyAsync());
     }
@@ -143,12 +144,12 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var service = Service();
         await RegisterAsync(service);
 
-        var error = await service.TryReceive(
+        var status = await service.TryReceive(
             Seal(Health("Degraded"), Radar, IotMessageTypes.Health),
             default
         );
 
-        Assert.Null(error);
+        Assert.Equal(IotServiceResultStatus.Ok, status);
         await using var check = database.NewContext();
         var report = await check.DeviceHealthReports.SingleAsync();
         Assert.Equal(HealthStatus.Degraded, report.Status);
@@ -157,10 +158,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task TryReceive_HealthFromUnknownDevice_IsRejected()
     {
-        var error = await Service()
+        var status = await Service()
             .TryReceive(Seal(Health(), "bs-99-ghost", IotMessageTypes.Health), default);
 
-        Assert.Contains("Nieznane urządzenie", error);
+        Assert.Equal(IotServiceResultStatus.BadRequest, status);
     }
 
     [Fact]
@@ -170,8 +171,8 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         await RegisterAsync(service);
         var envelope = Seal(Health(), Radar, IotMessageTypes.Health);
 
-        Assert.Null(await service.TryReceive(envelope, default));
-        Assert.Contains("Powtórzona", await service.TryReceive(envelope, default));
+        Assert.Equal(IotServiceResultStatus.Ok, await service.TryReceive(envelope, default));
+        Assert.Equal(IotServiceResultStatus.Conflict, await service.TryReceive(envelope, default));
 
         await using var check = database.NewContext();
         Assert.Equal(1, await check.DeviceHealthReports.CountAsync());
@@ -189,7 +190,7 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
             DateTime.UtcNow.AddMinutes(minutesOff)
         );
 
-        Assert.Contains("±2 min", await Service().TryReceive(envelope, default));
+        Assert.Equal(IotServiceResultStatus.BadTime, await Service().TryReceive(envelope, default));
     }
 
     [Fact]
@@ -199,10 +200,10 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         var bytes = Convert.FromBase64String(envelope.Ciphertext);
         bytes[0] ^= 0x01;
 
-        var error = await Service()
+        var status = await Service()
             .TryReceive(envelope with { Ciphertext = Convert.ToBase64String(bytes) }, default);
 
-        Assert.Contains("odszyfrować", error);
+        Assert.Equal(IotServiceResultStatus.CannotDecipher, status);
     }
 
     [Fact]
@@ -213,7 +214,7 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
         );
         var envelope = Seal(Health(), Radar, IotMessageTypes.Health, key: foreignKey);
 
-        Assert.Contains("odszyfrować", await Service().TryReceive(envelope, default));
+        Assert.Equal(IotServiceResultStatus.CannotDecipher, await Service().TryReceive(envelope, default));
     }
 
     [Fact]
@@ -224,15 +225,15 @@ public class IotServiceTests(PostgresFixture postgres) : IAsyncLifetime
             Nonce = "%%% nie base64 %%%",
         };
 
-        Assert.Contains("Base64", await Service().TryReceive(envelope, default));
+        Assert.Equal(IotServiceResultStatus.NotCorrectFormat, await Service().TryReceive(envelope, default));
     }
 
     [Fact]
     public async Task TryReceive_UnknownMessageType_IsRejected()
     {
-        var error = await Service().TryReceive(Seal(Health(), Radar, "firmware-update"), default);
+        var status = await Service().TryReceive(Seal(Health(), Radar, "firmware-update"), default);
 
-        Assert.Contains("firmware-update", error);
+        Assert.Equal(IotServiceResultStatus.UknownMessageType, status);
     }
 
     // ---------- Panel queries ----------
