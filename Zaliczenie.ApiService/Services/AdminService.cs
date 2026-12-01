@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data.Entities;
@@ -13,7 +14,8 @@ public class AdminService(
     IUserRepository repository,
     KeycloakAdminClient keycloakAdmin,
     CurrentUserService currentUserService,
-    IAuditLogRepository auditLogRepository
+    IAuditLogRepository auditLogRepository,
+    ILogger<AdminService> logger
 ) : IAdminService
 {
     private const string NoPesel = "—";
@@ -71,11 +73,25 @@ public class AdminService(
             return AdminServiceResultStatus.Conflict;
         }
 
-        await keycloakAdmin.SetEnabledAsync(
-            user.ExternalSubject,
-            activeRequest.IsActive,
-            cancellationToken
-        );
+        // Keycloak is the source of truth for sign-in, so update it first; only persist the
+        // local flag once it succeeds, and surface an upstream failure instead of a bare 500.
+        try
+        {
+            await keycloakAdmin.SetEnabledAsync(
+                user.ExternalSubject,
+                activeRequest.IsActive,
+                cancellationToken
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(
+                ex,
+                "Keycloak odrzucił zmianę aktywności użytkownika {UserId}",
+                user.Id
+            );
+            return AdminServiceResultStatus.UpstreamError;
+        }
 
         user.IsActive = activeRequest.IsActive;
 
@@ -121,17 +137,28 @@ public class AdminService(
             return AdminServiceResultStatus.Conflict;
         }
 
-        var current = (
-            await keycloakAdmin.GetUserRolesAsync(user.ExternalSubject, cancellationToken)
-        )
-            .Where(AppRoles.Manageable.Contains)
-            .ToArray();
+        string[] toAdd;
+        string[] toRemove;
 
-        var toAdd = wanted.Except(current).ToArray();
-        var toRemove = current.Except(wanted).ToArray();
+        try
+        {
+            var current = (
+                await keycloakAdmin.GetUserRolesAsync(user.ExternalSubject, cancellationToken)
+            )
+                .Where(AppRoles.Manageable.Contains)
+                .ToArray();
 
-        await keycloakAdmin.AddRolesAsync(user.ExternalSubject, toAdd, cancellationToken);
-        await keycloakAdmin.RemoveRolesAsync(user.ExternalSubject, toRemove, cancellationToken);
+            toAdd = wanted.Except(current).ToArray();
+            toRemove = current.Except(wanted).ToArray();
+
+            await keycloakAdmin.AddRolesAsync(user.ExternalSubject, toAdd, cancellationToken);
+            await keycloakAdmin.RemoveRolesAsync(user.ExternalSubject, toRemove, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Keycloak odrzucił zmianę ról użytkownika {UserId}", user.Id);
+            return AdminServiceResultStatus.UpstreamError;
+        }
 
         await auditLogRepository.AddAuditLog(
             new AuditLog

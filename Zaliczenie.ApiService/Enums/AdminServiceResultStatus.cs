@@ -6,4 +6,7 @@ public enum AdminServiceResultStatus
     NotFound,
     Ok,
     BadRequest,
+
+    /// <summary>A downstream dependency (Keycloak) could not be reached or rejected the request.</summary>
+    UpstreamError,
 }

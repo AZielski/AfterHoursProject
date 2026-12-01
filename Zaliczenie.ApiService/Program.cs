@@ -1,6 +1,9 @@
+using System.Threading.RateLimiting;
 using Asp.Versioning;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Zaliczenie.ApiService;
 using Zaliczenie.ApiService.Admin;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Data;
@@ -19,6 +22,9 @@ using Zaliczenie.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Do not advertise the server implementation.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 builder.AddServiceDefaults();
 
 builder.AddAzureNpgsqlDbContext<AppDbContext>(
@@ -32,6 +38,26 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
 builder.Services.AddControllers();
+
+// Throttle the anonymous IoT ingress so a flood of envelopes cannot exhaust the crypto path.
+// Keyed per remote IP; stations send on an interval, so the window is generous.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(
+        RateLimitPolicies.IotIngest,
+        context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 120,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }
+            )
+    );
+});
 
 builder
     .Services.AddApiVersioning(options =>
@@ -140,6 +166,15 @@ builder.Services.AddHttpClient<KeycloakAdminClient>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<IotKeyProvider>();
+
+app.UseSecurityHeaders();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

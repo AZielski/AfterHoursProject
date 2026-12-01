@@ -7,6 +7,9 @@ using Zaliczenie.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Do not advertise the server implementation.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 builder.AddServiceDefaults();
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -87,6 +90,8 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseSecurityHeaders();
 
 app.UseAuthentication();
 app.UseAuthorization();

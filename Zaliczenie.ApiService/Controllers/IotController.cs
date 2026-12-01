@@ -2,6 +2,7 @@ using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Zaliczenie.ApiService.Auth;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Services.Interfaces;
@@ -19,8 +20,10 @@ public sealed class IotController(IIotService service, ILogger<IotController> lo
     private const string UnhandledException = "Unhandled exception occurred.";
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.IotIngest)]
     [HttpPost("/iot/messages")]
     [ProducesResponseType((int)HttpStatusCode.NoContent)]
+    [ProducesResponseType((int)HttpStatusCode.TooManyRequests)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.BadRequest)]
     [ProducesResponseType(typeof(string), (int)HttpStatusCode.Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.InternalServerError)]

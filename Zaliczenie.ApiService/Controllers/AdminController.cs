@@ -64,6 +64,7 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
         (int)HttpStatusCode.BadRequest,
         Description = "Role was not recognized."
     )]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.BadGateway, Description = "Identity provider (Keycloak) unavailable.")]
     [ProducesResponseType(
         typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
@@ -90,6 +91,10 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
                     "User you want to assign roles to does not exist."
                 ),
                 AdminServiceResultStatus.BadRequest => BadRequest("Role was not recognized."),
+                AdminServiceResultStatus.UpstreamError => Problem(
+                    "Identity provider (Keycloak) could not process the request.",
+                    statusCode: StatusCodes.Status502BadGateway
+                ),
                 AdminServiceResultStatus.Ok => NoContent(),
                 _ => Problem("Unhandled error occurred."),
             };
@@ -113,6 +118,7 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
         (int)HttpStatusCode.Conflict,
         Description = "You cannot block yourself."
     )]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.BadGateway, Description = "Identity provider (Keycloak) unavailable.")]
     [ProducesResponseType(
         typeof(ProblemDetails),
         (int)HttpStatusCode.InternalServerError,
@@ -134,6 +140,10 @@ public sealed class AdminController(IAdminService service, ILogger<AdminControll
             {
                 AdminServiceResultStatus.Conflict => Conflict("You cannot block yourself."),
                 AdminServiceResultStatus.NotFound => NotFound("User not found"),
+                AdminServiceResultStatus.UpstreamError => Problem(
+                    "Identity provider (Keycloak) could not process the request.",
+                    statusCode: StatusCodes.Status502BadGateway
+                ),
                 AdminServiceResultStatus.Ok => NoContent(),
                 _ => Problem(),
             };

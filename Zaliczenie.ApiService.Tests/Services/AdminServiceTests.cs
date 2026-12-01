@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zaliczenie.ApiService.Auth;
@@ -46,7 +47,8 @@ public class AdminServiceTests(PostgresFixture postgres) : IAsyncLifetime
             new UserRepository(db),
             keycloak.CreateClient(),
             admin,
-            new AuditLogRepository(db)
+            new AuditLogRepository(db),
+            NullLogger<AdminService>.Instance
         );
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -133,5 +134,26 @@ public static class Extensions
         }
 
         return app;
+    }
+
+    /// <summary>
+    /// Adds baseline security response headers to every response. Only directives that are safe
+    /// for both a JSON API and a Blazor Server app are set here: a full script/style CSP is left
+    /// to the individual app, because Blazor Server bootstraps with inline script.
+    /// </summary>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+    {
+        return app.Use(
+            async (context, next) =>
+            {
+                var headers = context.Response.Headers;
+                headers["X-Content-Type-Options"] = "nosniff";
+                headers["X-Frame-Options"] = "DENY";
+                headers["Referrer-Policy"] = "no-referrer";
+                // frame-ancestors is the clickjacking control and does not affect script loading.
+                headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+                await next();
+            }
+        );
     }
 }
