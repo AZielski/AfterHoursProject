@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zaliczenie.ApiService.Auth;
+using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -10,132 +11,78 @@ namespace Zaliczenie.ApiService.Controllers;
 [Route("panel")]
 [Authorize(Policy = AuthPolicies.Panel)]
 [RequireActiveUser]
-public sealed class ThreatsController(IThreatService service, ILogger<ThreatsController> logger)
-    : ControllerBase
+public sealed class ThreatsController(IThreatService service) : ControllerBase
 {
-    [HttpGet("/reports/{id:long}/classifications")]
-    public async Task<ActionResult<List<PanelReportDto>>> GetClassifications(
+    // Relative routes: a leading "/" would drop the "panel" prefix.
+    [HttpGet("reports/{id:long}/classifications")]
+    public async Task<ActionResult<List<ClassificationDto>>> GetClassifications(
         long id,
         CancellationToken cancellationToken
     )
     {
-        try
-        {
-            var result = await service.GetClassifications(id, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
-        }
-
-        return Problem();
+        return Ok(await service.GetClassifications(id, cancellationToken));
     }
 
     [Authorize(AuthPolicies.Officer)]
-    [HttpPost("/reports/{id:long}/classifications")]
+    [HttpPost("reports/{id:long}/classifications")]
     public async Task<IActionResult> SetClassification(
-        [FromBody] ClassifyReportRequest request,
         long id,
+        [FromBody] ClassifyReportRequest request,
         CancellationToken cancellationToken
     )
     {
-        try
-        {
-            var (result, message) = await service.SetClassification(id, request, cancellationToken);
+        var (outcome, result, error) = await service.SetClassification(
+            id,
+            request,
+            cancellationToken
+        );
 
-            if (result is null)
-            {
-                return Problem("Rejected", message, statusCode: StatusCodes.Status400BadRequest);
-            }
-
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
-        }
-
-        return Problem();
+        return outcome == ThreatOutcome.Ok ? Ok(result) : ToProblem(outcome, error);
     }
 
-    [HttpGet("/alerts")]
-    public async Task<IActionResult> GetAlerts(
+    [HttpGet("alerts")]
+    public async Task<ActionResult<List<AlertDto>>> GetAlerts(
         [FromQuery] bool? openOnly,
         CancellationToken cancellationToken
     )
     {
-        try
-        {
-            var result = await service.GetAlerts(openOnly, cancellationToken);
-
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
-        }
-
-        return Problem();
+        return Ok(await service.GetAlerts(openOnly, cancellationToken));
     }
 
-    [HttpPost("/alerts/{id:long}/acknowledge")]
+    [HttpPost("alerts/{id:long}/acknowledge")]
     public async Task<IActionResult> AcknowledgeAlert(long id, CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await service.AcknowledgeAlert(id, cancellationToken);
+        var (outcome, error) = await service.AcknowledgeAlert(id, cancellationToken);
 
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
-        }
-
-        return Problem();
+        return outcome == ThreatOutcome.Ok ? NoContent() : ToProblem(outcome, error);
     }
 
     [Authorize(AuthPolicies.Officer)]
-    [HttpPost("/alerts/{id:long}/resolve")]
+    [HttpPost("alerts/{id:long}/resolve")]
     public async Task<IActionResult> ResolveAlert(
-        [FromBody] ResolveAlertRequest request,
         long id,
+        [FromBody] ResolveAlertRequest request,
         CancellationToken cancellationToken
     )
     {
-        try
-        {
-            var result = await service.Resolve(id, request, cancellationToken);
+        var (outcome, error) = await service.Resolve(id, request, cancellationToken);
 
-            if (result is null)
-            {
-                return NotFound("There are no reports.");
-            }
-
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Nie udało się policzyć statystyk dashboardu");
-        }
-
-        return Problem();
+        return outcome == ThreatOutcome.Ok ? NoContent() : ToProblem(outcome, error);
     }
+
+    private IActionResult ToProblem(ThreatOutcome outcome, string? error) =>
+        outcome switch
+        {
+            ThreatOutcome.NotFound => NotFound(),
+            ThreatOutcome.Conflict => Problem(
+                title: "Operacja odrzucona",
+                detail: error,
+                statusCode: StatusCodes.Status409Conflict
+            ),
+            _ => Problem(
+                title: "Operacja odrzucona",
+                detail: error,
+                statusCode: StatusCodes.Status400BadRequest
+            ),
+        };
 }

@@ -45,7 +45,6 @@ builder.Services.AddSingleton<IotKeyProvider>();
 builder.Services.AddSingleton<ReplayGuard>();
 builder.Services.AddScoped<IotIngestionService>();
 builder.Services.AddHostedService<DeviceWatchdog>();
-builder.Services.AddScoped<TrackingService>();
 builder.Services.AddTransient<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddTransient<IClassificationRepository, ClassificationRepository>();
 builder.Services.AddTransient<IMediaRepository, MediaRepository>();
@@ -63,8 +62,8 @@ builder.Services.AddTransient<IBaseStationsRepository, BaseStationRepository>();
 builder.Services.AddTransient<IDeviceHealthReportsRepository, DeviceHealthReportsRepository>();
 builder.Services.AddTransient<IIotDevicesRepository, IotDevicesRepository>();
 builder.Services.AddTransient<IIotService, IotService>();
-builder.Services.AddTransient<ITrackingService, TrackingService>();
-builder.Services.AddTransient<IThreatService, ThreatService>();
+builder.Services.AddScoped<ITrackingService, TrackingService>();
+builder.Services.AddScoped<IThreatService, ThreatService>();
 
 builder.Services.Configure<KeycloakAdminOptions>(builder.Configuration.GetSection("KeycloakAdmin"));
 builder.Services.AddHttpClient("keycloak-admin");

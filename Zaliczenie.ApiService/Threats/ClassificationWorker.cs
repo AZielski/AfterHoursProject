@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Threats;
 
 public sealed class ClassificationWorker(
@@ -13,7 +14,7 @@ public sealed class ClassificationWorker(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var service = scope.ServiceProvider.GetRequiredService<ThreatAssessmentService>();
+                var service = scope.ServiceProvider.GetRequiredService<IThreatService>();
 
                 if (job.ReportId is { } reportId)
                 {

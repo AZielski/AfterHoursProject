@@ -9,9 +9,9 @@ namespace Zaliczenie.ApiService.Repositories;
 
 public class AlertRepository(AppDbContext ctx) : RepositoryBase<Alert>(ctx), IAlertRepository
 {
-    public async Task<Alert> GetById(long alertId, CancellationToken cancellationToken)
+    public async Task<Alert?> GetById(long alertId, CancellationToken cancellationToken)
     {
-        return await Table.Where(x => x.Id == alertId).SingleAsync(cancellationToken);
+        return await Table.Where(x => x.Id == alertId).SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<AlertDto?> GetDto(long alertId, CancellationToken cancellationToken)
@@ -42,7 +42,10 @@ public class AlertRepository(AppDbContext ctx) : RepositoryBase<Alert>(ctx), IAl
 
     public async Task<IEnumerable<Alert>> GetOpen(CancellationToken cancellationToken)
     {
+        // Callers filter on a.Classification.ReportId / TrackedObjectId in memory,
+        // so the classification has to be loaded.
         return await Table
+            .Include(a => a.Classification)
             .Where(a => a.Status == AlertStatus.New || a.Status == AlertStatus.Acknowledged)
             .ToListAsync(cancellationToken);
     }

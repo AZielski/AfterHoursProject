@@ -249,8 +249,26 @@ public class ClassificationRepository(AppDbContext ctx)
         );
     }
 
-    public async Task<List<Classification>> GetById(long id, CancellationToken cancellationToken)
+    public async Task<List<ClassificationDto>> ReportClassifications(
+        long reportId,
+        CancellationToken cancellationToken
+    )
     {
-        return await Table.Where(c => c.Id == id).ToListAsync(cancellationToken);
+        return await Table
+            .Where(c => c.ReportId == reportId)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new ClassificationDto(
+                c.Id,
+                c.ThreatLevel,
+                c.ObjectType,
+                c.Source.ToString(),
+                c.Confidence,
+                c.AiModelName,
+                c.Officer != null ? c.Officer.DisplayName : null,
+                c.BasedOnAiId,
+                c.Justification,
+                c.CreatedAt
+            ))
+            .ToListAsync(cancellationToken);
     }
 }

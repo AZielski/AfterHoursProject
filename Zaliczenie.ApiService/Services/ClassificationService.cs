@@ -135,6 +135,7 @@ public class ClassificationService(
         {
             var track = await trackedObjectsRepository.GetById(trackId, cancellationToken);
             track.CurrentThreatLevel = review.ThreatLevel;
+            await trackedObjectsRepository.SaveChangesAsync(cancellationToken);
         }
 
         await UpdateAlertsAsync(review, review.OfficerId, cancellationToken);

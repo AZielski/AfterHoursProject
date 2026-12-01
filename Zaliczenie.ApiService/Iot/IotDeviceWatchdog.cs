@@ -1,3 +1,4 @@
+using Zaliczenie.ApiService.Services.Interfaces;
 namespace Zaliczenie.ApiService.Iot;
 
 public sealed class DeviceWatchdog(
@@ -22,7 +23,7 @@ public sealed class DeviceWatchdog(
                     .MarkSilentDevicesAsync(SilenceLimit, stoppingToken);
 
                 await scope
-                    .ServiceProvider.GetRequiredService<TrackingService>()
+                    .ServiceProvider.GetRequiredService<ITrackingService>()
                     .MarkLostTracksAsync(TimeSpan.FromSeconds(20), stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

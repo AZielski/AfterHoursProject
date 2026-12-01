@@ -6,6 +6,7 @@ using Zaliczenie.ApiService.Data.Entities;
 using Zaliczenie.ApiService.Enums;
 using Zaliczenie.ApiService.Hubs;
 using Zaliczenie.ApiService.Hubs.Interfaces;
+using Zaliczenie.ApiService.Services.Interfaces;
 using Zaliczenie.ApiService.Storage.Interfaces;
 using Zaliczenie.Contracts;
 
@@ -16,7 +17,7 @@ public class IotIngestionService(
     IMediaStorage storage,
     IHubContext<ReportsHub, IReportsHubClient> hub,
     ILogger<IotIngestionService> logger,
-    TrackingService tracking
+    ITrackingService tracking
 )
 {
     public async Task RegisterStationAsync(StationRegistration registration, CancellationToken ct)

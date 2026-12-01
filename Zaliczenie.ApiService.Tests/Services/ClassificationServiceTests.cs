@@ -18,8 +18,8 @@ using Zaliczenie.Contracts;
 namespace Zaliczenie.ApiService.Tests.Services;
 
 /// <summary>
-/// Real repositories and <see cref="ThreatAssessmentService"/> on a test database; only
-/// SignalR, the AI classifier, the queue and the report service are substitutes.
+/// Real repositories and services on a test database; only
+/// SignalR and the classification queue are substitutes.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 [Trait("Category", "Database")]
@@ -42,28 +42,20 @@ public class ClassificationServiceTests(PostgresFixture postgres) : IAsyncLifeti
 
     private ClassificationService Service(AppDbContext context)
     {
-        var reportService = Substitute.For<IReportService>();
-        reportService.GetPanelReport(default, default).ReturnsForAnyArgs([]);
-
-        var threats = new ThreatAssessmentService(
-            context,
-            Substitute.For<IThreatClassifier>(),
+        return new ClassificationService(
+            new ClassificationRepository(context),
+            new AuditLogRepository(context),
+            new AlertRepository(context),
+            NullLogger<ClassificationService>.Instance,
+            new ReportRepository(context),
+            new TrackedObjectRepository(context),
             hub,
-            NullLogger<ThreatAssessmentService>.Instance,
-            reportService,
             new TrackingService(
                 context,
                 Substitute.For<IClassificationQueue>(),
                 hub,
                 NullLogger<TrackingService>.Instance
             )
-        );
-
-        return new ClassificationService(
-            new ClassificationRepository(context),
-            new AuditLogRepository(context),
-            threats,
-            hub
         );
     }
 
